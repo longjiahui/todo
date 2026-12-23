@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+coverage/
+bin/
+.todos/
+apps/desktop/src-tauri/gen/
+*.log
+.DS_Store
