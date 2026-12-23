@@ -1,0 +1,15 @@
+{
+  "name": "todo-skill-workspace",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.25.0",
+  "pnpm": {
+    "onlyBuiltDependencies": ["esbuild"]
+  },
+  "scripts": {
+    "dev": "pnpm --dir apps/desktop tauri dev",
+    "build:web": "pnpm --dir apps/desktop build",
+    "build": "node scripts/build.mjs",
+    "verify": "node scripts/verify.mjs"
+  }
+}
