@@ -2,12 +2,13 @@
 
 一个本地优先、一项目一 `.db` 的待办工具：Tauri 桌面端负责看板、多窗口、托盘与项目管理，Rust CLI 提供全 JSON 的终端接口。两者共用 `todo-core`，没有第二套数据规则。
 
-项目仓库位于工作区的 `todo/` 子目录；OpenCode 技能入口在工作区 `.opencode/skills/todo/SKILL.md`，不属于本仓库。
+项目仓库位于工作区的 `todo/` 子目录；OpenCode 技能入口在仓库内 `.opencode/skills/todo/SKILL.md`。
 
 ## 目录
 
 ```text
 todo/                            # 本仓库根目录（工作区的 todo 子目录）
+├── .opencode/skills/todo/      # OpenCode 技能（SKILL.md）
 ├── REFERENCE.md                # CLI 协议、数据模型与排障手册
 ├── Cargo.toml                  # Rust workspace
 ├── crates/todo-core/           # SQLite、校验、看板查询、项目登记

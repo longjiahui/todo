@@ -10,7 +10,7 @@ todo\bin\todo.exe              # PowerShell / cmd 同样可用
 todo/bin/todo-desktop.exe      # 桌面端
 ```
 
-进入 `todo/` 后可直接写 `bin/todo.exe`、`bin/todo-desktop.exe`。OpenCode 技能入口位于工作区 `.opencode/skills/todo/SKILL.md`，不在本仓库内。
+进入 `todo/` 后可直接写 `bin/todo.exe`、`bin/todo-desktop.exe`。OpenCode 技能入口位于仓库内 `.opencode/skills/todo/SKILL.md`。
 
 `TODO_HOME` 可覆盖应用数据根目录（测试隔离），`TODO_DESKTOP_EXE` 可覆盖 `view` 启动的桌面端路径。数据根目录默认是 `dirs::data_dir()/TodoToday`，Windows 为 `%APPDATA%\TodoToday`。
 
