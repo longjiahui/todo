@@ -6,7 +6,10 @@ use std::thread;
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    WindowEvent,
+};
 use todo_core::*;
 
 #[derive(Default)]
@@ -26,7 +29,10 @@ pub struct AppState {
 
 impl AppState {
     fn new() -> Self {
-        Self { inner: Mutex::new(Inner::default()), root: app_root() }
+        Self {
+            inner: Mutex::new(Inner::default()),
+            root: app_root(),
+        }
     }
 }
 
@@ -64,11 +70,14 @@ fn log_err(what: &str, err: impl std::fmt::Display) {
 }
 
 fn arg_project_id(args: &[String]) -> Option<String> {
-    args.iter().position(|a| a == "--open-project-id").and_then(|i| args.get(i + 1)).cloned()
+    args.iter()
+        .position(|a| a == "--open-project-id")
+        .and_then(|i| args.get(i + 1))
+        .cloned()
 }
 
-fn window_title_for(entry: &ProjectRecord) -> String {
-    format!("{} — 今日待办", entry.name)
+fn window_title_for(name: &str) -> String {
+    format!("{name} — 今日待办")
 }
 
 fn active_project_id(inner: &Inner) -> Option<String> {
@@ -98,7 +107,11 @@ fn label_for_project(inner: &Inner, project_id: &str) -> Option<String> {
 }
 
 fn empty_label(inner: &Inner) -> Option<String> {
-    inner.bindings.iter().find(|(_, v)| v.is_none()).map(|(k, _)| k.clone())
+    inner
+        .bindings
+        .iter()
+        .find(|(_, v)| v.is_none())
+        .map(|(k, _)| k.clone())
 }
 
 fn open_ids(inner: &Inner) -> Vec<String> {
@@ -114,12 +127,6 @@ fn mark_focused(inner: &mut Inner, label: &str) {
     }
     inner.focus_order.retain(|l| l != label);
     inner.focus_order.push(label.to_string());
-}
-
-fn sync_open_registry(root: &std::path::Path, inner: &Inner) {
-    if let Err(e) = set_open_project_ids(root, &open_ids(inner)) {
-        log_err("sync open projects", e);
-    }
 }
 
 fn focus_existing(app: &AppHandle, label: &str) {
@@ -174,10 +181,16 @@ fn refresh_tray(app: &AppHandle) {
             return;
         }
     };
-    let active = active_pid.as_deref().and_then(|id| projects.iter().find(|p| p.id == id));
+    let active = active_pid
+        .as_deref()
+        .and_then(|id| projects.iter().find(|p| p.id == id));
     let (line1, line2, quick_enabled, quick_text) = match active {
         Some(p) => {
-            let name = if p.exists { p.name.clone() } else { format!("{}（文件丢失）", p.name) };
+            let name = if p.exists {
+                p.name.clone()
+            } else {
+                format!("{}（文件丢失）", p.name)
+            };
             let line1 = format!("今日待办 · {name}");
             let line2 = if !p.exists {
                 "今天：—".to_string()
@@ -213,7 +226,23 @@ fn refresh_tray(app: &AppHandle) {
         ),
     };
     let recent: Vec<ProjectRecord> = projects.into_iter().take(5).collect();
-    let sig = serde_json::json!([line1, line2, quick_enabled, quick_text, recent.iter().map(|p| (p.id.clone(), p.name.clone(), p.exists, p.is_open, recent_suffix(active_pid.as_deref(), p))).collect::<Vec<_>>()]).to_string();
+    let sig = serde_json::json!([
+        line1,
+        line2,
+        quick_enabled,
+        quick_text,
+        recent
+            .iter()
+            .map(|p| (
+                p.id.clone(),
+                p.name.clone(),
+                p.exists,
+                p.is_open,
+                recent_suffix(active_pid.as_deref(), p)
+            ))
+            .collect::<Vec<_>>()
+    ])
+    .to_string();
     {
         let mut inner = state.inner.lock().unwrap();
         if inner.tray_sig == sig {
@@ -221,18 +250,35 @@ fn refresh_tray(app: &AppHandle) {
         }
         inner.tray_sig = sig;
     }
-    let Some(tray) = app.tray_by_id("main-tray") else { return; };
+    let Some(tray) = app.tray_by_id("main-tray") else {
+        return;
+    };
 
     let header1 = match MenuItem::with_id(app, "tray_header1", &line1, false, None::<&str>) {
         Ok(i) => i,
-        Err(e) => { log_err("tray header", e); return; }
+        Err(e) => {
+            log_err("tray header", e);
+            return;
+        }
     };
     let header2 = match MenuItem::with_id(app, "tray_header2", &line2, false, None::<&str>) {
         Ok(i) => i,
-        Err(e) => { log_err("tray header", e); return; }
+        Err(e) => {
+            log_err("tray header", e);
+            return;
+        }
     };
-    let sep1 = match PredefinedMenuItem::separator(app) { Ok(i) => i, Err(_) => return };
-    let quick = match MenuItem::with_id(app, "tray_quick_add", &quick_text, quick_enabled, None::<&str>) {
+    let sep1 = match PredefinedMenuItem::separator(app) {
+        Ok(i) => i,
+        Err(_) => return,
+    };
+    let quick = match MenuItem::with_id(
+        app,
+        "tray_quick_add",
+        &quick_text,
+        quick_enabled,
+        None::<&str>,
+    ) {
         Ok(i) => i,
         Err(_) => return,
     };
@@ -241,7 +287,9 @@ fn refresh_tray(app: &AppHandle) {
         Err(_) => return,
     };
     if recent.is_empty() {
-        if let Ok(item) = MenuItem::with_id(app, "tray_recent_empty", "暂无项目", false, None::<&str>) {
+        if let Ok(item) =
+            MenuItem::with_id(app, "tray_recent_empty", "暂无项目", false, None::<&str>)
+        {
             let _ = recent_menu.append(&item);
         }
     } else {
@@ -254,14 +302,31 @@ fn refresh_tray(app: &AppHandle) {
             }
         }
     }
-    let sep2 = match PredefinedMenuItem::separator(app) { Ok(i) => i, Err(_) => return };
+    let sep2 = match PredefinedMenuItem::separator(app) {
+        Ok(i) => i,
+        Err(_) => return,
+    };
     let quit = match MenuItem::with_id(app, "tray_quit", "退出今日待办", true, None::<&str>) {
         Ok(i) => i,
         Err(_) => return,
     };
-    let menu = match Menu::with_items(app, &[&header1, &header2, &sep1, &quick, &recent_menu, &sep2, &quit]) {
+    let menu = match Menu::with_items(
+        app,
+        &[
+            &header1,
+            &header2,
+            &sep1,
+            &quick,
+            &recent_menu,
+            &sep2,
+            &quit,
+        ],
+    ) {
         Ok(m) => m,
-        Err(e) => { log_err("tray menu", e); return; }
+        Err(e) => {
+            log_err("tray menu", e);
+            return;
+        }
     };
     let _ = tray.set_menu(Some(menu));
     let tooltip = format!("{line1}\n{line2}");
@@ -288,7 +353,11 @@ fn begin_quit(app: &AppHandle) {
     let state = app.state::<AppState>();
     let (dirty_label, dirty_count, active) = {
         let inner = state.inner.lock().unwrap();
-        let dirty: Vec<&String> = inner.dirty.iter().filter(|l| inner.bindings.contains_key(*l)).collect();
+        let dirty: Vec<&String> = inner
+            .dirty
+            .iter()
+            .filter(|l| inner.bindings.contains_key(*l))
+            .collect();
         let label = inner
             .focus_order
             .iter()
@@ -299,7 +368,11 @@ fn begin_quit(app: &AppHandle) {
     };
     if let Some(label) = dirty_label {
         focus_existing(app, &label);
-        let _ = app.emit_to(label.as_str(), "quit-requested", serde_json::json!({ "dirtyCount": dirty_count }));
+        let _ = app.emit_to(
+            label.as_str(),
+            "quit-requested",
+            serde_json::json!({ "dirtyCount": dirty_count }),
+        );
     } else {
         let _ = active;
         app.exit(0);
@@ -349,7 +422,12 @@ fn init_tray(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
                 show_recent_window(tray.app_handle());
             }
         });
@@ -399,7 +477,12 @@ fn activate_label(app: &AppHandle, label: &str) {
     refresh_tray(app);
 }
 
-fn build_window(app: &AppHandle, label: &str, title: &str, size: (f64, f64)) -> Result<WebviewWindow, String> {
+fn build_window(
+    app: &AppHandle,
+    label: &str,
+    title: &str,
+    size: (f64, f64),
+) -> Result<WebviewWindow, String> {
     WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title(title)
         .inner_size(size.0, size.1)
@@ -455,10 +538,14 @@ fn open_project_in_own_window(app: &AppHandle, project_id: &str) -> Result<Route
         let _ = app.emit_to(label.as_str(), "context-changed", ());
         focus_existing(app, &label);
         activate_label(app, &label);
-        return Ok(RouteResult { outcome: "focused".into(), label, project_id: project_id.to_string() });
+        return Ok(RouteResult {
+            outcome: "focused".into(),
+            label,
+            project_id: project_id.to_string(),
+        });
     }
     if let Some(label) = empty {
-        let title = window_title_for(&entry);
+        let title = window_title_for(&entry.name);
         remember_bind(app, &label, Some(project_id.to_string()));
         if let Some(w) = app.get_webview_window(&label) {
             let _ = w.set_title(&title);
@@ -467,10 +554,17 @@ fn open_project_in_own_window(app: &AppHandle, project_id: &str) -> Result<Route
         let _ = app.emit_to(label.as_str(), "context-changed", ());
         broadcast_context(app, Some(&label));
         focus_existing(app, &label);
-        return Ok(RouteResult { outcome: "opened".into(), label, project_id: project_id.to_string() });
+        return Ok(RouteResult {
+            outcome: "opened".into(),
+            label,
+            project_id: project_id.to_string(),
+        });
     }
-    let label = format!("project-{}", &uuid::Uuid::new_v4().simple().to_string()[..8]);
-    let title = window_title_for(&entry);
+    let label = format!(
+        "project-{}",
+        &uuid::Uuid::new_v4().simple().to_string()[..8]
+    );
+    let title = window_title_for(&entry.name);
     remember_bind(app, &label, Some(project_id.to_string()));
     if let Err(e) = build_window(app, &label, &title, (1280.0, 860.0)) {
         rollback_bind(app, &label);
@@ -481,7 +575,11 @@ fn open_project_in_own_window(app: &AppHandle, project_id: &str) -> Result<Route
     if let Some(w) = app.get_webview_window(&label) {
         let _ = w.set_focus();
     }
-    Ok(RouteResult { outcome: "opened".into(), label, project_id: project_id.to_string() })
+    Ok(RouteResult {
+        outcome: "opened".into(),
+        label,
+        project_id: project_id.to_string(),
+    })
 }
 
 /// Remove a window binding, refresh registry/tray, then destroy the window.
@@ -515,7 +613,10 @@ fn retire_window(app: &AppHandle, label: &str) {
 // ---------------------------------------------------------------------------
 
 #[tauri::command]
-fn get_context(app: AppHandle, state: State<'_, AppState>, window: WebviewWindow) -> Result<WindowContext, TodoError> {
+async fn get_context(
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+) -> Result<WindowContext, TodoError> {
     let label = window.label().to_string();
     let (pid, open_set) = {
         let inner = state.inner.lock().unwrap();
@@ -528,13 +629,16 @@ fn get_context(app: AppHandle, state: State<'_, AppState>, window: WebviewWindow
         p.is_open = open_set.contains(&p.id);
     }
     let project = pid.as_ref().and_then(|id| {
-        projects.iter().find(|p| &p.id == id).map(|p| ProjectContext {
-            id: p.id.clone(),
-            name: p.name.clone(),
-            path: p.path.clone(),
-            exists: p.exists,
-            revision: p.revision,
-        })
+        projects
+            .iter()
+            .find(|p| &p.id == id)
+            .map(|p| ProjectContext {
+                id: p.id.clone(),
+                name: p.name.clone(),
+                path: p.path.clone(),
+                exists: p.exists,
+                revision: p.revision,
+            })
     });
     let project_id = project.as_ref().map(|p| p.id.clone()).or(pid);
     Ok(WindowContext {
@@ -548,7 +652,12 @@ fn get_context(app: AppHandle, state: State<'_, AppState>, window: WebviewWindow
 }
 
 #[tauri::command]
-fn switch_project(app: AppHandle, state: State<'_, AppState>, window: WebviewWindow, project_id: String) -> Result<RouteResult, TodoError> {
+async fn switch_project(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+    project_id: String,
+) -> Result<RouteResult, TodoError> {
     let label = window.label().to_string();
     let (existing_other, current) = {
         let inner = state.inner.lock().unwrap();
@@ -558,10 +667,18 @@ fn switch_project(app: AppHandle, state: State<'_, AppState>, window: WebviewWin
     if let Some(other) = existing_other {
         focus_existing(&app, &other);
         activate_label(&app, &other);
-        return Ok(RouteResult { outcome: "focused".into(), label: other, project_id });
+        return Ok(RouteResult {
+            outcome: "focused".into(),
+            label: other,
+            project_id,
+        });
     }
     if current.as_deref() == Some(project_id.as_str()) {
-        return Ok(RouteResult { outcome: "switched".into(), label, project_id });
+        return Ok(RouteResult {
+            outcome: "switched".into(),
+            label,
+            project_id,
+        });
     }
     let (_, pref) = project_ref_by_id(&state.root, &project_id)?;
     remember_bind(&app, &label, Some(project_id.clone()));
@@ -570,32 +687,57 @@ fn switch_project(app: AppHandle, state: State<'_, AppState>, window: WebviewWin
     }
     activate_label(&app, &label);
     broadcast_context(&app, Some(&label));
-    Ok(RouteResult { outcome: "switched".into(), label, project_id })
+    Ok(RouteResult {
+        outcome: "switched".into(),
+        label,
+        project_id,
+    })
 }
 
 #[tauri::command]
-fn open_project_in_window(app: AppHandle, project_id: String) -> Result<RouteResult, TodoError> {
+async fn open_project_in_window(
+    app: AppHandle,
+    project_id: String,
+) -> Result<RouteResult, TodoError> {
     open_project_in_own_window(&app, &project_id)
 }
 
 #[tauri::command]
-fn create_and_open_project(app: AppHandle, state: State<'_, AppState>, name: String, path: String) -> Result<RouteResult, TodoError> {
+async fn create_and_open_project(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    path: String,
+) -> Result<RouteResult, TodoError> {
     let pref = create_project(&state.root, &name, &PathBuf::from(path))?;
     open_project_in_own_window(&app, &pref.id)
 }
 
 #[tauri::command]
-fn open_project_path(app: AppHandle, state: State<'_, AppState>, path: String) -> Result<RouteResult, TodoError> {
+async fn open_project_path(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<RouteResult, TodoError> {
     let pref = register_existing(&state.root, &PathBuf::from(path))?;
     open_project_in_own_window(&app, &pref.id)
 }
 
 #[tauri::command]
-fn rename_project(app: AppHandle, state: State<'_, AppState>, project_id: String, name: String) -> Result<ProjectRef, TodoError> {
+async fn rename_project_cmd(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    project_id: String,
+    name: String,
+) -> Result<ProjectRef, TodoError> {
     let updated = rename_project(&state.root, &project_id, &name)?;
     let labels: Vec<(String, Option<String>)> = {
         let inner = state.inner.lock().unwrap();
-        inner.bindings.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+        inner
+            .bindings
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect()
     };
     for (label, pid) in &labels {
         if pid.as_deref() == Some(project_id.as_str()) {
@@ -610,7 +752,11 @@ fn rename_project(app: AppHandle, state: State<'_, AppState>, project_id: String
 }
 
 #[tauri::command]
-fn unregister_project(app: AppHandle, state: State<'_, AppState>, project_id: String) -> Result<(), TodoError> {
+async fn unregister_project_cmd(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    project_id: String,
+) -> Result<(), TodoError> {
     unregister_project(&state.root, &project_id)?;
     refresh_tray(&app);
     broadcast_context(&app, None);
@@ -618,7 +764,12 @@ fn unregister_project(app: AppHandle, state: State<'_, AppState>, project_id: St
 }
 
 #[tauri::command]
-fn relocate_project(app: AppHandle, state: State<'_, AppState>, project_id: String, path: String) -> Result<ProjectRef, TodoError> {
+async fn relocate_project_cmd(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    project_id: String,
+    path: String,
+) -> Result<ProjectRef, TodoError> {
     let pref = relocate_project(&state.root, &project_id, &PathBuf::from(path))?;
     refresh_tray(&app);
     broadcast_context(&app, None);
@@ -626,20 +777,37 @@ fn relocate_project(app: AppHandle, state: State<'_, AppState>, project_id: Stri
 }
 
 #[tauri::command]
-fn trash_project(app: AppHandle, state: State<'_, AppState>, window: WebviewWindow, project_id: String, confirm_name: String) -> Result<(), TodoError> {
+async fn trash_project_cmd(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+    project_id: String,
+    confirm_name: String,
+) -> Result<(), TodoError> {
     let label = window.label().to_string();
     let (bound_label, name) = {
         let inner = state.inner.lock().unwrap();
         let bound = label_for_project(&inner, &project_id);
-        let name = list_projects(&state.root)?.into_iter().find(|p| p.id == project_id).map(|p| p.name).unwrap_or_default();
+        let name = list_projects(&state.root)?
+            .into_iter()
+            .find(|p| p.id == project_id)
+            .map(|p| p.name)
+            .unwrap_or_default();
         (bound, name)
     };
     if confirm_name.trim() != name {
-        return Err(TodoError::new("INVALID_ARGUMENT", "请输入完整的项目名称以确认删除"));
+        return Err(TodoError::new(
+            "INVALID_ARGUMENT",
+            "请输入完整的项目名称以确认删除",
+        ));
     }
-    if let Some(other) = bound_label.as_deref().filter(|l| *l != label) {
-        let _ = other;
-        return Err(TodoError::new("PROJECT_OPEN_OTHER", "这个项目正在另一个窗口中打开，请先关闭那个窗口"));
+    if let Some(other) = bound_label.as_deref() {
+        if other != label.as_str() {
+            return Err(TodoError::new(
+                "PROJECT_OPEN_OTHER",
+                "这个项目正在另一个窗口中打开，请先关闭那个窗口",
+            ));
+        }
     }
     trash_project(&state.root, &project_id)?;
     if bound_label.as_deref() == Some(label.as_str()) {
@@ -658,70 +826,102 @@ fn trash_project(app: AppHandle, state: State<'_, AppState>, window: WebviewWind
 }
 
 #[tauri::command]
-fn get_board(state: State<'_, AppState>, project_id: String, query: BoardQuery) -> Result<BoardView, TodoError> {
+async fn get_board(
+    state: State<'_, AppState>,
+    project_id: String,
+    query: BoardQuery,
+) -> Result<BoardView, TodoError> {
     let (_, pref) = project_ref_by_id(&state.root, &project_id)?;
     query_board(&PathBuf::from(pref.path), &query, today_local())
 }
 
 #[tauri::command]
-fn create_task(state: State<'_, AppState>, project_id: String, input: NewTask) -> Result<Task, TodoError> {
+async fn create_task_cmd(
+    state: State<'_, AppState>,
+    project_id: String,
+    input: NewTask,
+) -> Result<Task, TodoError> {
     let (_, pref) = project_ref_by_id(&state.root, &project_id)?;
     let mut conn = open_db(&PathBuf::from(pref.path))?;
     create_task(&mut conn, input, today_local())
 }
 
 #[tauri::command]
-fn update_task(state: State<'_, AppState>, project_id: String, id: i64, patch: TaskPatch) -> Result<Task, TodoError> {
+async fn update_task_cmd(
+    state: State<'_, AppState>,
+    project_id: String,
+    id: i64,
+    patch: TaskPatch,
+) -> Result<Task, TodoError> {
     let (_, pref) = project_ref_by_id(&state.root, &project_id)?;
     let mut conn = open_db(&PathBuf::from(pref.path))?;
     update_task(&mut conn, id, patch, today_local())
 }
 
 #[tauri::command]
-fn set_task_done(state: State<'_, AppState>, project_id: String, id: i64, done: bool) -> Result<Task, TodoError> {
+async fn set_task_done(
+    state: State<'_, AppState>,
+    project_id: String,
+    id: i64,
+    done: bool,
+) -> Result<Task, TodoError> {
     let (_, pref) = project_ref_by_id(&state.root, &project_id)?;
     let mut conn = open_db(&PathBuf::from(pref.path))?;
     set_done(&mut conn, id, done)
 }
 
 #[tauri::command]
-fn reschedule_task_cmd(state: State<'_, AppState>, project_id: String, id: i64, due: String) -> Result<Task, TodoError> {
+async fn reschedule_task_cmd(
+    state: State<'_, AppState>,
+    project_id: String,
+    id: i64,
+    due: String,
+) -> Result<Task, TodoError> {
     let (_, pref) = project_ref_by_id(&state.root, &project_id)?;
     let mut conn = open_db(&PathBuf::from(pref.path))?;
     reschedule_task(&mut conn, id, &due, today_local())
 }
 
 #[tauri::command]
-fn delete_task_cmd(state: State<'_, AppState>, project_id: String, id: i64) -> Result<Task, TodoError> {
+async fn delete_task_cmd(
+    state: State<'_, AppState>,
+    project_id: String,
+    id: i64,
+) -> Result<Task, TodoError> {
     let (_, pref) = project_ref_by_id(&state.root, &project_id)?;
     let mut conn = open_db(&PathBuf::from(pref.path))?;
     delete_task(&mut conn, id)
 }
 
 #[tauri::command]
-fn set_window_dirty(state: State<'_, AppState>, window: WebviewWindow, dirty: bool) {
+async fn set_window_dirty(
+    state: State<'_, AppState>,
+    window: WebviewWindow,
+    dirty: bool,
+) -> Result<(), TodoError> {
     let mut inner = state.inner.lock().unwrap();
     if dirty {
         inner.dirty.insert(window.label().to_string());
     } else {
         inner.dirty.remove(window.label());
     }
+    Ok(())
 }
 
 #[tauri::command]
-fn set_tray_notice_seen(state: State<'_, AppState>) -> Result<(), TodoError> {
+async fn set_tray_notice_seen(state: State<'_, AppState>) -> Result<(), TodoError> {
     let mut settings = load_settings(&state.root);
     settings.tray_notice_seen = true;
     save_settings(&state.root, &settings)
 }
 
 #[tauri::command]
-fn finalize_close(app: AppHandle, window: WebviewWindow) {
+async fn finalize_close(app: AppHandle, window: WebviewWindow) {
     retire_window(&app, window.label());
 }
 
 #[tauri::command]
-fn perform_quit(app: AppHandle) {
+async fn perform_quit(app: AppHandle) {
     app.exit(0);
 }
 
@@ -756,15 +956,28 @@ fn spawn_watcher(app: AppHandle) {
         let today = today_local().format("%Y-%m-%d").to_string();
         let bindings: Vec<(String, String)> = {
             let inner = state.inner.lock().unwrap();
-            inner.bindings.iter().filter_map(|(k, v)| v.clone().map(|p| (k.clone(), p))).collect()
+            inner
+                .bindings
+                .iter()
+                .filter_map(|(k, v)| v.clone().map(|p| (k.clone(), p)))
+                .collect()
         };
         let registry = load_registry(&root).ok();
         let mut changed: Vec<(String, String)> = Vec::new();
         for (label, pid) in bindings {
-            let Some(entry) = registry.as_ref().and_then(|r| r.projects.iter().find(|p| p.id == pid)) else { continue; };
+            let Some(entry) = registry
+                .as_ref()
+                .and_then(|r| r.projects.iter().find(|p| p.id == pid))
+            else {
+                continue;
+            };
             let path = PathBuf::from(&entry.path);
             let exists = path.exists();
-            let rev = if exists { project_revision(&path).unwrap_or(-1) } else { 0 };
+            let rev = if exists {
+                project_revision(&path).unwrap_or(-1)
+            } else {
+                0
+            };
             let now = (rev, today.clone(), exists);
             let prev = {
                 let mut inner = state.inner.lock().unwrap();
@@ -775,7 +988,11 @@ fn spawn_watcher(app: AppHandle) {
             }
         }
         for (label, pid) in changed {
-            let _ = app.emit_to(label.as_str(), "data-changed", serde_json::json!({ "projectId": pid, "date": today }));
+            let _ = app.emit_to(
+                label.as_str(),
+                "data-changed",
+                serde_json::json!({ "projectId": pid, "date": today }),
+            );
         }
         refresh_tray(&app);
     });
@@ -815,7 +1032,12 @@ pub fn run() {
                 }
             } else {
                 let reg = load_registry(&state.root).unwrap_or_default();
-                let active = reg.active_project_id.as_deref().and_then(|id| reg.projects.iter().find(|p| p.id == id && PathBuf::from(&p.path).exists()).map(|p| p.id.clone()));
+                let active = reg.active_project_id.as_deref().and_then(|id| {
+                    reg.projects
+                        .iter()
+                        .find(|p| p.id == id && PathBuf::from(&p.path).exists())
+                        .map(|p| p.id.clone())
+                });
                 match active {
                     Some(pid) => {
                         if let Err(e) = open_project_in_own_window(&handle, &pid) {
@@ -848,13 +1070,13 @@ pub fn run() {
             open_project_in_window,
             create_and_open_project,
             open_project_path,
-            rename_project,
-            unregister_project,
-            relocate_project,
-            trash_project,
+            rename_project_cmd,
+            unregister_project_cmd,
+            relocate_project_cmd,
+            trash_project_cmd,
             get_board,
-            create_task,
-            update_task,
+            create_task_cmd,
+            update_task_cmd,
             set_task_done,
             reschedule_task_cmd,
             delete_task_cmd,

@@ -3,8 +3,18 @@ use chrono::{DateTime, Datelike, Duration, Local, NaiveDate, SecondsFormat};
 
 pub const WEEKDAYS: [&str; 7] = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
 pub const MONTHS_CN: [&str; 12] = [
-    "一月", "二月", "三月", "四月", "五月", "六月",
-    "七月", "八月", "九月", "十月", "十一月", "十二月",
+    "一月",
+    "二月",
+    "三月",
+    "四月",
+    "五月",
+    "六月",
+    "七月",
+    "八月",
+    "九月",
+    "十月",
+    "十一月",
+    "十二月",
 ];
 
 pub fn today_local() -> NaiveDate {
@@ -26,9 +36,9 @@ pub fn parse_date(raw: &str, base: NaiveDate) -> Result<NaiveDate> {
     if let Some(rest) = s.strip_prefix('+').or_else(|| s.strip_prefix('-')) {
         let sign = if s.starts_with('+') { 1 } else { -1 };
         if !rest.is_empty() && rest.len() <= 4 && rest.chars().all(|c| c.is_ascii_digit()) {
-            let n: i64 = rest.parse().map_err(|_| {
-                TodoError::new("INVALID_DATE", format!("日期无效：{raw}"))
-            })?;
+            let n: i64 = rest
+                .parse()
+                .map_err(|_| TodoError::new("INVALID_DATE", format!("日期无效：{raw}")))?;
             return Ok(base + Duration::days(sign * n));
         }
     }
@@ -70,7 +80,11 @@ pub fn human_date(d: NaiveDate, base: NaiveDate) -> String {
 }
 
 pub fn due_label(d: NaiveDate, base: NaiveDate) -> String {
-    let year_prefix = if d.year() == base.year() { String::new() } else { format!("{}-", d.year()) };
+    let year_prefix = if d.year() == base.year() {
+        String::new()
+    } else {
+        format!("{}-", d.year())
+    };
     format!(
         "{}{:02}-{:02} {}",
         year_prefix,

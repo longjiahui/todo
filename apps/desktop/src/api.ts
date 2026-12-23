@@ -27,18 +27,18 @@ export const api = {
     invoke<RouteResult>("create_and_open_project", { name, path }),
   openProjectPath: (path: string) => invoke<RouteResult>("open_project_path", { path }),
   renameProject: (projectId: string, name: string) =>
-    invoke<ProjectContext>("rename_project", { projectId, name }),
-  unregisterProject: (projectId: string) => invoke<void>("unregister_project", { projectId }),
+    invoke<ProjectContext>("rename_project_cmd", { projectId, name }),
+  unregisterProject: (projectId: string) => invoke<void>("unregister_project_cmd", { projectId }),
   relocateProject: (projectId: string, path: string) =>
-    invoke<ProjectContext>("relocate_project", { projectId, path }),
+    invoke<ProjectContext>("relocate_project_cmd", { projectId, path }),
   trashProject: (projectId: string, confirmName: string) =>
-    invoke<void>("trash_project", { projectId, confirmName }),
+    invoke<void>("trash_project_cmd", { projectId, confirmName }),
   getBoard: (projectId: string, query: BoardQuery) =>
     invoke<BoardView>("get_board", { projectId, query }),
   createTask: (projectId: string, input: NewTaskInput) =>
-    invoke<Task>("create_task", { projectId, input }),
+    invoke<Task>("create_task_cmd", { projectId, input }),
   updateTask: (projectId: string, id: number, patch: TaskPatch) =>
-    invoke<Task>("update_task", { projectId, id, patch }),
+    invoke<Task>("update_task_cmd", { projectId, id, patch }),
   setTaskDone: (projectId: string, id: number, done: boolean) =>
     invoke<Task>("set_task_done", { projectId, id, done }),
   rescheduleTask: (projectId: string, id: number, due: string) =>

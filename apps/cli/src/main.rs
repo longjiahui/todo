@@ -5,8 +5,15 @@ use std::path::PathBuf;
 use std::process::{Command as ProcessCommand, ExitCode};
 use todo_core::*;
 
+type Result<T> = std::result::Result<T, TodoError>;
+
 #[derive(Parser, Debug)]
-#[command(name = "todo", version, about = "项目级待办：全 JSON 输出，每条命令显式指定项目", disable_help_subcommand = true)]
+#[command(
+    name = "todo",
+    version,
+    about = "项目级待办：全 JSON 输出，每条命令显式指定项目",
+    disable_help_subcommand = true
+)]
 struct Cli {
     /// 已登记项目的显示名或 ID
     #[arg(long, value_name = "名称或ID")]
@@ -128,7 +135,11 @@ fn resolve_context(cli: &Cli) -> Result<(PathBuf, ProjectRef)> {
             validate_db(&path)?;
             let pref = if matches!(cli.command, SubCommand::View) {
                 register_existing(&root, &path).map_err(|e| {
-                    if e.code == "DUPLICATE_PROJECT" { e } else { TodoError::new("VIEW_FAILED", format!("{}：{}", e.code, e.message)) }
+                    if e.code == "DUPLICATE_PROJECT" {
+                        e
+                    } else {
+                        TodoError::new("VIEW_FAILED", format!("{}：{}", e.code, e.message))
+                    }
                 })?
             } else {
                 project_ref(&path)?
@@ -146,7 +157,11 @@ impl Cli {
 
 fn absolute_from_cwd(raw: &str) -> PathBuf {
     let p = PathBuf::from(raw);
-    if p.is_absolute() { p } else { std::env::current_dir().unwrap_or_default().join(p) }
+    if p.is_absolute() {
+        p
+    } else {
+        std::env::current_dir().unwrap_or_default().join(p)
+    }
 }
 
 fn desktop_exe() -> Result<PathBuf> {
@@ -155,9 +170,16 @@ fn desktop_exe() -> Result<PathBuf> {
             return Ok(PathBuf::from(custom));
         }
     }
-    let exe = std::env::current_exe().map_err(|e| TodoError::new("VIEW_FAILED", format!("无法定位当前程序：{e}")))?;
-    let dir = exe.parent().ok_or_else(|| TodoError::new("VIEW_FAILED", "无法定位当前程序目录"))?;
-    let name = if cfg!(windows) { "todo-desktop.exe" } else { "todo-desktop" };
+    let exe = std::env::current_exe()
+        .map_err(|e| TodoError::new("VIEW_FAILED", format!("无法定位当前程序：{e}")))?;
+    let dir = exe
+        .parent()
+        .ok_or_else(|| TodoError::new("VIEW_FAILED", "无法定位当前程序目录"))?;
+    let name = if cfg!(windows) {
+        "todo-desktop.exe"
+    } else {
+        "todo-desktop"
+    };
     Ok(dir.join(name))
 }
 
@@ -189,7 +211,11 @@ fn launch_view(cli: &Cli) -> Result<ViewData> {
         .arg(&pref.id)
         .spawn()
         .map_err(|e| TodoError::new("VIEW_FAILED", format!("无法启动桌面端：{e}")))?;
-    Ok(ViewData { outcome: if was_open { "focused" } else { "opened" }, project: pref, registered: true })
+    Ok(ViewData {
+        outcome: if was_open { "focused" } else { "opened" },
+        project: pref,
+        registered: true,
+    })
 }
 
 fn run(cli: &Cli) -> Result<serde_json::Value> {
@@ -219,32 +245,74 @@ fn run(cli: &Cli) -> Result<serde_json::Value> {
             let board = quick_board(&path, today_local())?;
             Ok(serde_json::to_value(board).unwrap())
         }
-        SubCommand::Add { title, due, priority, tags, note } => {
+        SubCommand::Add {
+            title,
+            due,
+            priority,
+            tags,
+            note,
+        } => {
             let (path, _) = resolve_context(cli)?;
             let mut conn = open_db(&path)?;
             let task = create_task(
                 &mut conn,
-                NewTask { title: title.clone(), due: Some(due.clone()), priority: Some(*priority), tags: tags.clone(), note: note.clone() },
+                NewTask {
+                    title: title.clone(),
+                    due: Some(due.clone()),
+                    priority: Some(*priority),
+                    tags: tags.clone(),
+                    note: note.clone(),
+                },
                 today_local(),
             )?;
             Ok(serde_json::json!({ "task": task }))
         }
-        SubCommand::Edit { id, title, due, priority, tags, clear_tags, note, clear_note } => {
+        SubCommand::Edit {
+            id,
+            title,
+            due,
+            priority,
+            tags,
+            clear_tags,
+            note,
+            clear_note,
+        } => {
             let (path, _) = resolve_context(cli)?;
             if *clear_tags && !tags.is_empty() {
-                return Err(TodoError::new("CONFLICTING_FLAGS", "--tag 与 --clear-tags 不能同时使用"));
+                return Err(TodoError::new(
+                    "CONFLICTING_FLAGS",
+                    "--tag 与 --clear-tags 不能同时使用",
+                ));
             }
             if *clear_note && note.is_some() {
-                return Err(TodoError::new("CONFLICTING_FLAGS", "--note 与 --clear-note 不能同时使用"));
+                return Err(TodoError::new(
+                    "CONFLICTING_FLAGS",
+                    "--note 与 --clear-note 不能同时使用",
+                ));
             }
             let patch = TaskPatch {
                 title: title.clone(),
                 due: due.clone(),
                 priority: *priority,
-                tags: if *clear_tags { Some(vec![]) } else if !tags.is_empty() { Some(tags.clone()) } else { None },
-                note: if *clear_note { Some(String::new()) } else { note.clone() },
+                tags: if *clear_tags {
+                    Some(vec![])
+                } else if !tags.is_empty() {
+                    Some(tags.clone())
+                } else {
+                    None
+                },
+                note: if *clear_note {
+                    Some(String::new())
+                } else {
+                    note.clone()
+                },
             };
-            if patch.title.is_none() && patch.due.is_none() && patch.priority.is_none() && patch.tags.is_none() && patch.note.is_none() {
+            if patch.title.is_none()
+                && patch.due.is_none()
+                && patch.priority.is_none()
+                && patch.tags.is_none()
+                && patch.note.is_none()
+            {
                 return Err(TodoError::new("NO_CHANGES", "至少指定一个要修改的字段"));
             }
             let mut conn = open_db(&path)?;
@@ -275,10 +343,21 @@ fn run(cli: &Cli) -> Result<serde_json::Value> {
             let deleted = delete_task(&mut conn, *id)?;
             Ok(serde_json::json!({ "deleted": deleted }))
         }
-        SubCommand::List { state, tag, query, done_from, done_to, limit, cursor } => {
+        SubCommand::List {
+            state,
+            tag,
+            query,
+            done_from,
+            done_to,
+            limit,
+            cursor,
+        } => {
             let (path, _) = resolve_context(cli)?;
             if *limit == 0 || *limit > 200 {
-                return Err(TodoError::new("INVALID_ARGUMENT", "--limit 必须在 1 到 200 之间"));
+                return Err(TodoError::new(
+                    "INVALID_ARGUMENT",
+                    "--limit 必须在 1 到 200 之间",
+                ));
             }
             let conn = open_db(&path)?;
             let page = list_tasks(
@@ -317,11 +396,21 @@ fn main() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(err) => {
-            if matches!(err.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) {
+            if matches!(
+                err.kind(),
+                ErrorKind::DisplayHelp | ErrorKind::DisplayVersion
+            ) {
                 let _ = err.print();
                 return ExitCode::SUCCESS;
             }
-            let e = TodoError::new("USAGE", err.to_string().lines().next().unwrap_or("参数错误").to_string());
+            let e = TodoError::new(
+                "USAGE",
+                err.to_string()
+                    .lines()
+                    .next()
+                    .unwrap_or("参数错误")
+                    .to_string(),
+            );
             return write_error(&e);
         }
     };

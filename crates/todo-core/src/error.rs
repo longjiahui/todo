@@ -13,11 +13,19 @@ pub type Result<T> = std::result::Result<T, TodoError>;
 
 impl TodoError {
     pub fn new(code: &'static str, message: impl Into<String>) -> Self {
-        Self { code, message: message.into(), details: json!({}) }
+        Self {
+            code,
+            message: message.into(),
+            details: json!({}),
+        }
     }
 
     pub fn with_details(code: &'static str, message: impl Into<String>, details: Value) -> Self {
-        Self { code, message: message.into(), details }
+        Self {
+            code,
+            message: message.into(),
+            details,
+        }
     }
 
     pub fn exit_code(&self) -> i32 {
@@ -26,11 +34,24 @@ impl TodoError {
             | "INVALID_TAG" | "NO_CHANGES" | "CONFLICTING_FLAGS" | "INVALID_CURSOR"
             | "INVALID_ARGUMENT" => 2,
             "PROJECT_NOT_FOUND" | "TASK_NOT_FOUND" => 3,
-            "TASK_DONE" | "DB_BUSY" | "PROJECT_OPEN" | "PROJECT_OPEN_OTHER"
+            "TASK_DONE"
+            | "DB_BUSY"
+            | "PROJECT_OPEN"
+            | "PROJECT_OPEN_OTHER"
             | "PROJECT_NAME_CONFLICT" => 4,
-            "DB_NOT_FOUND" | "NOT_A_TODO_DB" | "SCHEMA_TOO_NEW" | "DB_CORRUPT" | "READ_ONLY"
-            | "WRITE_FAILED" | "VIEW_FAILED" | "REGISTRY_CORRUPT" | "PROJECT_PATH_EXISTS"
-            | "FILE_IO" | "DUPLICATE_PROJECT" | "TRASH_FAILED" | "MIGRATION_FAILED"
+            "DB_NOT_FOUND"
+            | "NOT_A_TODO_DB"
+            | "SCHEMA_TOO_NEW"
+            | "DB_CORRUPT"
+            | "READ_ONLY"
+            | "WRITE_FAILED"
+            | "VIEW_FAILED"
+            | "REGISTRY_CORRUPT"
+            | "PROJECT_PATH_EXISTS"
+            | "FILE_IO"
+            | "DUPLICATE_PROJECT"
+            | "TRASH_FAILED"
+            | "MIGRATION_FAILED"
             | "INVALID_PATH" => 5,
             _ => 1,
         }

@@ -1,1 +1,3 @@
-fn main() { todo_desktop_lib::run(); }
+fn main() {
+    todo_desktop_lib::run();
+}

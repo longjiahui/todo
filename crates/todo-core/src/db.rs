@@ -1,7 +1,9 @@
-use crate::date::{due_label, local_date_of, now_iso, parse_date, today_local, MONTHS_CN, WEEKDAYS};
+use crate::date::{
+    due_label, local_date_of, now_iso, parse_date, today_local, MONTHS_CN, WEEKDAYS,
+};
 use crate::error::{db_error, Result, TodoError};
 use crate::model::*;
-use chrono::{Datelike, DateTime, NaiveDate};
+use chrono::{DateTime, Datelike, NaiveDate};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use std::cmp::Reverse;
 use std::collections::hash_map::DefaultHasher;
@@ -38,17 +40,21 @@ PRAGMA user_version = 2;
 
 pub fn validate_db(path: &Path) -> Result<()> {
     if !path.exists() {
-        return Err(TodoError::new("DB_NOT_FOUND", format!("找不到项目文件：{}", path.display())));
+        return Err(TodoError::new(
+            "DB_NOT_FOUND",
+            format!("找不到项目文件：{}", path.display()),
+        ));
     }
     let conn = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .map_err(|e| match e {
-        rusqlite::Error::SqliteFailure(f, _)
-            if f.code == rusqlite::ErrorCode::CannotOpen =>
-        {
-            TodoError::new("DB_NOT_FOUND", format!("无法打开项目文件：{}", path.display()))
+        rusqlite::Error::SqliteFailure(f, _) if f.code == rusqlite::ErrorCode::CannotOpen => {
+            TodoError::new(
+                "DB_NOT_FOUND",
+                format!("无法打开项目文件：{}", path.display()),
+            )
         }
         other => db_error(other),
     })?;
@@ -56,7 +62,10 @@ pub fn validate_db(path: &Path) -> Result<()> {
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .map_err(|_| TodoError::new("DB_CORRUPT", "文件不是有效的待办数据库"))?;
     if version == 0 {
-        return Err(TodoError::new("NOT_A_TODO_DB", "这个文件不是今日待办数据库"));
+        return Err(TodoError::new(
+            "NOT_A_TODO_DB",
+            "这个文件不是今日待办数据库",
+        ));
     }
     if version > SCHEMA_VERSION {
         return Err(TodoError::new(
@@ -80,7 +89,10 @@ pub fn validate_db(path: &Path) -> Result<()> {
             .optional()
             .map_err(db_error)?;
         if exists.is_none() {
-            return Err(TodoError::new("NOT_A_TODO_DB", "这个文件不是今日待办数据库"));
+            return Err(TodoError::new(
+                "NOT_A_TODO_DB",
+                "这个文件不是今日待办数据库",
+            ));
         }
     }
     Ok(())
@@ -89,15 +101,22 @@ pub fn validate_db(path: &Path) -> Result<()> {
 pub fn open_db(path: &Path) -> Result<Connection> {
     validate_db(path)?;
     let conn = Connection::open(path).map_err(db_error)?;
-    conn.busy_timeout(Duration::from_millis(5000)).map_err(db_error)?;
+    conn.busy_timeout(Duration::from_millis(5000))
+        .map_err(db_error)?;
     Ok(conn)
 }
 
 pub fn create_db_file(path: &Path, name: &str) -> Result<()> {
-    let parent = path.parent().ok_or_else(|| TodoError::new("INVALID_PATH", "项目文件路径无效"))?;
-    std::fs::create_dir_all(parent).map_err(|e| TodoError::new("FILE_IO", format!("无法创建目录：{e}")))?;
+    let parent = path
+        .parent()
+        .ok_or_else(|| TodoError::new("INVALID_PATH", "项目文件路径无效"))?;
+    std::fs::create_dir_all(parent)
+        .map_err(|e| TodoError::new("FILE_IO", format!("无法创建目录：{e}")))?;
     if path.exists() {
-        return Err(TodoError::new("PROJECT_PATH_EXISTS", "该位置已有同名文件，请换一个文件名"));
+        return Err(TodoError::new(
+            "PROJECT_PATH_EXISTS",
+            "该位置已有同名文件，请换一个文件名",
+        ));
     }
     // create_new guarantees we never overwrite an existing file.
     OpenOptions::new()
@@ -112,18 +131,26 @@ pub fn create_db_file(path: &Path, name: &str) -> Result<()> {
         })?;
     let result = (|| -> Result<()> {
         let conn = Connection::open(path).map_err(db_error)?;
-        conn.busy_timeout(Duration::from_millis(5000)).map_err(db_error)?;
-        conn.pragma_update(None, "journal_mode", "DELETE").map_err(db_error)?;
+        conn.busy_timeout(Duration::from_millis(5000))
+            .map_err(db_error)?;
+        conn.pragma_update(None, "journal_mode", "DELETE")
+            .map_err(db_error)?;
         conn.execute_batch(SCHEMA).map_err(db_error)?;
         let now = now_iso();
         let id = uuid::Uuid::new_v4().to_string();
         let tx = conn.unchecked_transaction().map_err(db_error)?;
-        tx.execute("INSERT INTO meta (key, value) VALUES ('project_id', ?1)", [id])
-            .map_err(db_error)?;
+        tx.execute(
+            "INSERT INTO meta (key, value) VALUES ('project_id', ?1)",
+            [id],
+        )
+        .map_err(db_error)?;
         tx.execute("INSERT INTO meta (key, value) VALUES ('name', ?1)", [name])
             .map_err(db_error)?;
-        tx.execute("INSERT INTO meta (key, value) VALUES ('created_at', ?1)", [now])
-            .map_err(db_error)?;
+        tx.execute(
+            "INSERT INTO meta (key, value) VALUES ('created_at', ?1)",
+            [now],
+        )
+        .map_err(db_error)?;
         tx.execute("INSERT INTO meta (key, value) VALUES ('revision', '0')", [])
             .map_err(db_error)?;
         tx.commit().map_err(db_error)?;
@@ -136,7 +163,9 @@ pub fn create_db_file(path: &Path, name: &str) -> Result<()> {
 }
 
 pub fn read_meta(conn: &Connection) -> Result<HashMap<String, String>> {
-    let mut stmt = conn.prepare("SELECT key, value FROM meta").map_err(db_error)?;
+    let mut stmt = conn
+        .prepare("SELECT key, value FROM meta")
+        .map_err(db_error)?;
     let rows = stmt
         .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
         .map_err(db_error)?;
@@ -158,13 +187,17 @@ pub fn meta_value(conn: &Connection, key: &str) -> Result<String> {
 
 fn revision_of(conn: &Connection) -> Result<i64> {
     let raw = meta_value(conn, "revision")?;
-    raw.parse::<i64>().map_err(|_| TodoError::new("DB_CORRUPT", "数据库版本号损坏"))
+    raw.parse::<i64>()
+        .map_err(|_| TodoError::new("DB_CORRUPT", "数据库版本号损坏"))
 }
 
 fn bump_revision(tx: &Connection) -> Result<i64> {
     let current = revision_of(tx)? + 1;
-    tx.execute("UPDATE meta SET value = ?1 WHERE key = 'revision'", [current.to_string()])
-        .map_err(db_error)?;
+    tx.execute(
+        "UPDATE meta SET value = ?1 WHERE key = 'revision'",
+        [current.to_string()],
+    )
+    .map_err(db_error)?;
     Ok(current)
 }
 
@@ -187,7 +220,8 @@ pub fn set_project_name(path: &Path, name: &str) -> Result<ProjectRef> {
     let name = validate_project_name(name)?;
     let mut conn = open_db(path)?;
     let tx = conn.transaction().map_err(db_error)?;
-    tx.execute("UPDATE meta SET value = ?1 WHERE key = 'name'", [&name]).map_err(db_error)?;
+    tx.execute("UPDATE meta SET value = ?1 WHERE key = 'name'", [&name])
+        .map_err(db_error)?;
     bump_revision(&tx)?;
     tx.commit().map_err(db_error)?;
     project_ref(path)
@@ -255,7 +289,10 @@ fn join_tags(tags: &[String]) -> String {
 }
 
 fn split_tags(raw: &str) -> Vec<String> {
-    raw.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()
+    raw.split(',')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect()
 }
 
 // ---------------------------------------------------------------------------
@@ -307,7 +344,9 @@ pub fn get_task(conn: &Connection, id: i64) -> Result<Task> {
 
 pub fn create_task(conn: &mut Connection, input: NewTask, base_today: NaiveDate) -> Result<Task> {
     let title = validate_title(&input.title)?;
-    let due = parse_date(input.due.as_deref().unwrap_or("today"), base_today)?.format("%Y-%m-%d").to_string();
+    let due = parse_date(input.due.as_deref().unwrap_or("today"), base_today)?
+        .format("%Y-%m-%d")
+        .to_string();
     let priority = validate_priority(input.priority.unwrap_or(2))?;
     let tags = normalize_tags(&input.tags)?;
     let note = input.note.unwrap_or_default().trim().to_string();
@@ -324,7 +363,12 @@ pub fn create_task(conn: &mut Connection, input: NewTask, base_today: NaiveDate)
     fetch_task(conn, id)
 }
 
-pub fn update_task(conn: &mut Connection, id: i64, patch: TaskPatch, base_today: NaiveDate) -> Result<Task> {
+pub fn update_task(
+    conn: &mut Connection,
+    id: i64,
+    patch: TaskPatch,
+    base_today: NaiveDate,
+) -> Result<Task> {
     let existing = fetch_task(conn, id)?;
     let mut title = existing.title.clone();
     let mut due = existing.due.clone();
@@ -339,7 +383,10 @@ pub fn update_task(conn: &mut Connection, id: i64, patch: TaskPatch, base_today:
     }
     if let Some(d) = patch.due {
         if existing.done {
-            return Err(TodoError::new("TASK_DONE", "已完成的任务需要先撤销完成再改期"));
+            return Err(TodoError::new(
+                "TASK_DONE",
+                "已完成的任务需要先撤销完成再改期",
+            ));
         }
         due = parse_date(&d, base_today)?.format("%Y-%m-%d").to_string();
         changed = true;
@@ -396,12 +443,22 @@ pub fn set_done(conn: &mut Connection, id: i64, done: bool) -> Result<Task> {
     fetch_task(conn, id)
 }
 
-pub fn reschedule_task(conn: &mut Connection, id: i64, due_spec: &str, base_today: NaiveDate) -> Result<Task> {
+pub fn reschedule_task(
+    conn: &mut Connection,
+    id: i64,
+    due_spec: &str,
+    base_today: NaiveDate,
+) -> Result<Task> {
     let existing = fetch_task(conn, id)?;
     if existing.done {
-        return Err(TodoError::new("TASK_DONE", "已完成的任务需要先撤销完成再改期"));
+        return Err(TodoError::new(
+            "TASK_DONE",
+            "已完成的任务需要先撤销完成再改期",
+        ));
     }
-    let due = parse_date(due_spec, base_today)?.format("%Y-%m-%d").to_string();
+    let due = parse_date(due_spec, base_today)?
+        .format("%Y-%m-%d")
+        .to_string();
     let now = now_iso();
     let tx = conn.transaction().map_err(db_error)?;
     tx.execute(
@@ -417,7 +474,8 @@ pub fn reschedule_task(conn: &mut Connection, id: i64, due_spec: &str, base_toda
 pub fn delete_task(conn: &mut Connection, id: i64) -> Result<Task> {
     let existing = fetch_task(conn, id)?;
     let tx = conn.transaction().map_err(db_error)?;
-    tx.execute("DELETE FROM tasks WHERE id = ?1", [id]).map_err(db_error)?;
+    tx.execute("DELETE FROM tasks WHERE id = ?1", [id])
+        .map_err(db_error)?;
     bump_revision(&tx)?;
     tx.commit().map_err(db_error)?;
     Ok(existing)
@@ -454,7 +512,11 @@ fn matches_query(task: &Task, query_lower: &str) -> bool {
 }
 
 fn normalize_filter_tag(raw: Option<&str>) -> String {
-    raw.unwrap_or("").trim().trim_start_matches('#').trim().to_string()
+    raw.unwrap_or("")
+        .trim()
+        .trim_start_matches('#')
+        .trim()
+        .to_string()
 }
 
 fn hash_parts(parts: &[&str]) -> String {
@@ -474,33 +536,67 @@ fn parse_cursor(cursor: Option<&str>, expected_hash: &str) -> Result<usize> {
     match cursor {
         None => Ok(0),
         Some(raw) => {
-            let (off, hash) = raw.split_once(':').ok_or_else(|| TodoError::new("INVALID_CURSOR", "分页游标无效，请重新查询"))?;
+            let (off, hash) = raw
+                .split_once(':')
+                .ok_or_else(|| TodoError::new("INVALID_CURSOR", "分页游标无效，请重新查询"))?;
             if hash != expected_hash {
-                return Err(TodoError::new("INVALID_CURSOR", "分页游标与当前筛选条件不匹配，请重新查询"));
+                return Err(TodoError::new(
+                    "INVALID_CURSOR",
+                    "分页游标与当前筛选条件不匹配，请重新查询",
+                ));
             }
-            off.parse::<usize>().map_err(|_| TodoError::new("INVALID_CURSOR", "分页游标无效，请重新查询"))
+            off.parse::<usize>()
+                .map_err(|_| TodoError::new("INVALID_CURSOR", "分页游标无效，请重新查询"))
         }
     }
 }
 
-pub fn list_tasks(conn: &Connection, filter: &ListFilter, base_today: NaiveDate) -> Result<TaskPage> {
+pub fn list_tasks(
+    conn: &Connection,
+    filter: &ListFilter,
+    base_today: NaiveDate,
+) -> Result<TaskPage> {
     let state = filter.state.clone().unwrap_or_else(|| "open".to_string());
     if state != "open" && state != "done" {
-        return Err(TodoError::new("INVALID_ARGUMENT", "state 只能是 open 或 done"));
+        return Err(TodoError::new(
+            "INVALID_ARGUMENT",
+            "state 只能是 open 或 done",
+        ));
     }
     let tag = normalize_filter_tag(filter.tag.as_deref());
     let query = filter.query.as_deref().unwrap_or("").trim().to_lowercase();
-    let from_raw = filter.done_from.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty());
-    let to_raw = filter.done_to.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty());
+    let from_raw = filter
+        .done_from
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
+    let to_raw = filter
+        .done_to
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty());
     if state == "open" && (from_raw.is_some() || to_raw.is_some()) {
-        return Err(TodoError::new("INVALID_ARGUMENT", "完成日期筛选只能与 --state done 一起使用"));
+        return Err(TodoError::new(
+            "INVALID_ARGUMENT",
+            "完成日期筛选只能与 --state done 一起使用",
+        ));
     }
     let parse_day = |raw: &str| -> Result<NaiveDate> {
-        NaiveDate::parse_from_str(raw, "%Y-%m-%d")
-            .map_err(|_| TodoError::new("INVALID_DATE", format!("日期无效：{raw}（使用 YYYY-MM-DD）")))
+        NaiveDate::parse_from_str(raw, "%Y-%m-%d").map_err(|_| {
+            TodoError::new(
+                "INVALID_DATE",
+                format!("日期无效：{raw}（使用 YYYY-MM-DD）"),
+            )
+        })
     };
-    let from = match from_raw { Some(s) => Some(parse_day(s)?), None => None };
-    let to = match to_raw { Some(s) => Some(parse_day(s)?), None => None };
+    let from = match from_raw {
+        Some(s) => Some(parse_day(s)?),
+        None => None,
+    };
+    let to = match to_raw {
+        Some(s) => Some(parse_day(s)?),
+        None => None,
+    };
     if let (Some(f), Some(t)) = (from, to) {
         if f > t {
             return Err(TodoError::new("INVALID_DATE", "开始日期不能晚于结束日期"));
@@ -512,8 +608,12 @@ pub fn list_tasks(conn: &Connection, filter: &ListFilter, base_today: NaiveDate)
         &state,
         &tag,
         &query,
-        from.map(|d| d.format("%Y-%m-%d").to_string()).as_deref().unwrap_or(""),
-        to.map(|d| d.format("%Y-%m-%d").to_string()).as_deref().unwrap_or(""),
+        from.map(|d| d.format("%Y-%m-%d").to_string())
+            .as_deref()
+            .unwrap_or(""),
+        to.map(|d| d.format("%Y-%m-%d").to_string())
+            .as_deref()
+            .unwrap_or(""),
     ]);
     let offset = parse_cursor(filter.cursor.as_deref(), &hash)?;
 
@@ -527,23 +627,49 @@ pub fn list_tasks(conn: &Connection, filter: &ListFilter, base_today: NaiveDate)
     }
     if state == "done" && (from.is_some() || to.is_some()) {
         tasks.retain(|t| {
-            let Some(day) = t.completed_at.as_deref().and_then(local_date_of) else { return false; };
-            if let Some(f) = from { if day < f { return false; } }
-            if let Some(to) = to { if day > to { return false; } }
+            let Some(day) = t.completed_at.as_deref().and_then(local_date_of) else {
+                return false;
+            };
+            if let Some(f) = from {
+                if day < f {
+                    return false;
+                }
+            }
+            if let Some(to) = to {
+                if day > to {
+                    return false;
+                }
+            }
             true
         });
     }
     if state == "done" {
-        tasks.sort_by(|a, b| completed_millis(b).cmp(&completed_millis(a)).then(b.id.cmp(&a.id)));
+        tasks.sort_by(|a, b| {
+            completed_millis(b)
+                .cmp(&completed_millis(a))
+                .then(b.id.cmp(&a.id))
+        });
     } else {
-        tasks.sort_by(|a, b| a.due.cmp(&b.due).then(a.priority.cmp(&b.priority)).then(a.id.cmp(&b.id)));
+        tasks.sort_by(|a, b| {
+            a.due
+                .cmp(&b.due)
+                .then(a.priority.cmp(&b.priority))
+                .then(a.id.cmp(&b.id))
+        });
     }
     let total = tasks.len();
     if offset > total {
-        return Ok(TaskPage { items: vec![], next_cursor: None });
+        return Ok(TaskPage {
+            items: vec![],
+            next_cursor: None,
+        });
     }
     let items: Vec<Task> = tasks.into_iter().skip(offset).take(limit).collect();
-    let next_cursor = if offset + limit < total { Some(make_cursor(offset + limit, &hash)) } else { None };
+    let next_cursor = if offset + limit < total {
+        Some(make_cursor(offset + limit, &hash))
+    } else {
+        None
+    };
     let _ = base_today;
     Ok(TaskPage { items, next_cursor })
 }
@@ -560,12 +686,25 @@ pub fn today_board(conn: &Connection, base_today: NaiveDate) -> Result<TodayBoar
             }
         } else {
             let d = due_date(&t);
-            if d < base_today { overdue.push(t); } else if d == base_today { today.push(t); }
+            if d < base_today {
+                overdue.push(t);
+            } else if d == base_today {
+                today.push(t);
+            }
         }
     }
-    overdue.sort_by(|a, b| a.priority.cmp(&b.priority).then(a.due.cmp(&b.due)).then(a.id.cmp(&b.id)));
+    overdue.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then(a.due.cmp(&b.due))
+            .then(a.id.cmp(&b.id))
+    });
     today.sort_by(|a, b| a.priority.cmp(&b.priority).then(a.id.cmp(&b.id)));
-    done.sort_by(|a, b| completed_millis(b).cmp(&completed_millis(a)).then(b.id.cmp(&a.id)));
+    done.sort_by(|a, b| {
+        completed_millis(b)
+            .cmp(&completed_millis(a))
+            .then(b.id.cmp(&a.id))
+    });
     let stats = build_stats(&overdue, &today, &done);
     Ok(TodayBoard {
         project: project_ref_from_conn(conn, ""),
@@ -589,7 +728,11 @@ fn project_ref_from_conn(conn: &Connection, path: &str) -> ProjectRef {
 fn build_stats(overdue: &[Task], today: &[Task], done_today: &[Task]) -> Stats {
     let total = (overdue.len() + today.len() + done_today.len()) as u32;
     let done = done_today.len() as u32;
-    let percent = if total == 0 { 0 } else { ((done as u64 * 100 + total as u64 / 2) / total as u64) as u32 };
+    let percent = if total == 0 {
+        0
+    } else {
+        ((done as u64 * 100 + total as u64 / 2) / total as u64) as u32
+    };
     Stats {
         due_today: today.len() as u32,
         overdue: overdue.len() as u32,
@@ -604,7 +747,14 @@ fn today_board_data(project: ProjectRef, base_today: NaiveDate) -> TodayBoard {
     TodayBoard {
         project,
         date: base_today.format("%Y-%m-%d").to_string(),
-        stats: Stats { due_today: 0, overdue: 0, done_today: 0, total: 0, remaining: 0, percent: 0 },
+        stats: Stats {
+            due_today: 0,
+            overdue: 0,
+            done_today: 0,
+            total: 0,
+            remaining: 0,
+            percent: 0,
+        },
         overdue: vec![],
         today: vec![],
         done: vec![],
@@ -620,7 +770,10 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
     let project = project_ref(path)?;
     let status = query.status.clone().unwrap_or_else(|| "all".to_string());
     if !["all", "open", "done"].contains(&status.as_str()) {
-        return Err(TodoError::new("INVALID_ARGUMENT", "status 只能是 all、open 或 done"));
+        return Err(TodoError::new(
+            "INVALID_ARGUMENT",
+            "status 只能是 all、open 或 done",
+        ));
     }
     let tag = normalize_filter_tag(query.tag.as_deref());
     let query_lower = query.query.as_deref().unwrap_or("").trim().to_lowercase();
@@ -644,16 +797,42 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
             }
         } else {
             let d = due_date(&t);
-            if d < base_today { all_overdue.push(t); }
-            else if d == base_today { all_today.push(t); }
-            else { all_upcoming.push(t); }
+            if d < base_today {
+                all_overdue.push(t);
+            } else if d == base_today {
+                all_today.push(t);
+            } else {
+                all_upcoming.push(t);
+            }
         }
     }
-    all_overdue.sort_by(|a, b| a.priority.cmp(&b.priority).then(a.due.cmp(&b.due)).then(a.id.cmp(&b.id)));
-    all_today.sort_by(|a, b| a.priority.cmp(&b.priority).then(Reverse(a.id).cmp(&Reverse(b.id))));
-    all_done_today.sort_by(|a, b| completed_millis(b).cmp(&completed_millis(a)).then(b.id.cmp(&a.id)));
-    all_older.sort_by(|a, b| completed_millis(b).cmp(&completed_millis(a)).then(b.id.cmp(&a.id)));
-    all_upcoming.sort_by(|a, b| a.due.cmp(&b.due).then(a.priority.cmp(&b.priority)).then(a.id.cmp(&b.id)));
+    all_overdue.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then(a.due.cmp(&b.due))
+            .then(a.id.cmp(&b.id))
+    });
+    all_today.sort_by(|a, b| {
+        a.priority
+            .cmp(&b.priority)
+            .then(Reverse(a.id).cmp(&Reverse(b.id)))
+    });
+    all_done_today.sort_by(|a, b| {
+        completed_millis(b)
+            .cmp(&completed_millis(a))
+            .then(b.id.cmp(&a.id))
+    });
+    all_older.sort_by(|a, b| {
+        completed_millis(b)
+            .cmp(&completed_millis(a))
+            .then(b.id.cmp(&a.id))
+    });
+    all_upcoming.sort_by(|a, b| {
+        a.due
+            .cmp(&b.due)
+            .then(a.priority.cmp(&b.priority))
+            .then(a.id.cmp(&b.id))
+    });
 
     let stats = build_stats(&all_overdue, &all_today, &all_done_today);
     let older_total_all = all_older.len() as u32;
@@ -666,7 +845,11 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
     // Unfiltered tag options from today's board.
     let mut tag_open: HashMap<String, u32> = HashMap::new();
     let mut tag_total: HashMap<String, u32> = HashMap::new();
-    for t in all_overdue.iter().chain(all_today.iter()).chain(all_done_today.iter()) {
+    for t in all_overdue
+        .iter()
+        .chain(all_today.iter())
+        .chain(all_done_today.iter())
+    {
         for tg in &t.tags {
             *tag_total.entry(tg.clone()).or_insert(0) += 1;
             if !t.done {
@@ -676,9 +859,18 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
     }
     let mut tag_options: Vec<TagOption> = tag_total
         .iter()
-        .map(|(name, total)| TagOption { name: name.clone(), open_count: *tag_open.get(name).unwrap_or(&0), total: *total })
+        .map(|(name, total)| TagOption {
+            name: name.clone(),
+            open_count: *tag_open.get(name).unwrap_or(&0),
+            total: *total,
+        })
         .collect();
-    tag_options.sort_by(|a, b| b.open_count.cmp(&a.open_count).then(b.total.cmp(&a.total)).then(a.name.cmp(&b.name)));
+    tag_options.sort_by(|a, b| {
+        b.open_count
+            .cmp(&a.open_count)
+            .then(b.total.cmp(&a.total))
+            .then(a.name.cmp(&b.name))
+    });
 
     let all_tasks_for_tags = all_tasks(&conn)?;
     let mut all_tag_counts: HashMap<String, (u32, u32)> = HashMap::new();
@@ -686,21 +878,43 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
         for tg in &t.tags {
             let e = all_tag_counts.entry(tg.clone()).or_insert((0, 0));
             e.0 += 1;
-            if !t.done { e.1 += 1; }
+            if !t.done {
+                e.1 += 1;
+            }
         }
     }
     let mut all_tags: Vec<TagOption> = all_tag_counts
         .into_iter()
-        .map(|(name, (total, open_count))| TagOption { name, open_count, total })
+        .map(|(name, (total, open_count))| TagOption {
+            name,
+            open_count,
+            total,
+        })
         .collect();
     all_tags.sort_by(|a, b| b.total.cmp(&a.total).then(a.name.cmp(&b.name)));
     all_tags.truncate(30);
 
     let show_open = status != "done";
     let show_done = status != "open";
-    let overdue = if show_open { all_overdue.iter().filter(|t| matches(t)).cloned().collect() } else { vec![] };
-    let today = if show_open { all_today.iter().filter(|t| matches(t)).cloned().collect() } else { vec![] };
-    let completed_today = if show_done { all_done_today.iter().filter(|t| matches(t)).cloned().collect() } else { vec![] };
+    let overdue = if show_open {
+        all_overdue.iter().filter(|t| matches(t)).cloned().collect()
+    } else {
+        vec![]
+    };
+    let today = if show_open {
+        all_today.iter().filter(|t| matches(t)).cloned().collect()
+    } else {
+        vec![]
+    };
+    let completed_today = if show_done {
+        all_done_today
+            .iter()
+            .filter(|t| matches(t))
+            .cloned()
+            .collect()
+    } else {
+        vec![]
+    };
 
     let mut groups: Vec<UpcomingGroup> = Vec::new();
     if show_open {
@@ -711,7 +925,11 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
                 groups.push(UpcomingGroup {
                     date: t.due.clone(),
                     label: due_label(d, base_today),
-                    human: match days { 1 => "明天".to_string(), 2 => "后天".to_string(), _ => format!("{days} 天后") },
+                    human: match days {
+                        1 => "明天".to_string(),
+                        2 => "后天".to_string(),
+                        _ => format!("{days} 天后"),
+                    },
                     tasks: vec![],
                 });
             }
@@ -720,7 +938,11 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
     }
 
     let older_filtered: Vec<Task> = all_older.iter().filter(|t| matches(t)).cloned().collect();
-    let history_matches = if status != "done" && has_filter { older_filtered.len() as u32 } else { 0 };
+    let history_matches = if status != "done" && has_filter {
+        older_filtered.len() as u32
+    } else {
+        0
+    };
 
     let mut older_items = Vec::new();
     let mut next_cursor = None;
@@ -730,7 +952,12 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
         let hash = hash_parts(&["older", &tag, &query_lower]);
         let offset = parse_cursor(query.older_cursor.as_deref(), &hash)?;
         if offset <= older_filtered.len() {
-            older_items = older_filtered.iter().skip(offset).take(OLDER_PAGE_SIZE as usize).cloned().collect();
+            older_items = older_filtered
+                .iter()
+                .skip(offset)
+                .take(OLDER_PAGE_SIZE as usize)
+                .cloned()
+                .collect();
             if offset + (OLDER_PAGE_SIZE as usize) < older_filtered.len() {
                 next_cursor = Some(make_cursor(offset + OLDER_PAGE_SIZE as usize, &hash));
             }
@@ -741,7 +968,12 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
         project,
         date: base_today.format("%Y-%m-%d").to_string(),
         weekday: WEEKDAYS[base_today.weekday().num_days_from_monday() as usize].to_string(),
-        date_label: format!("{}年{}月{}日", base_today.year(), base_today.month(), base_today.day()),
+        date_label: format!(
+            "{}年{}月{}日",
+            base_today.year(),
+            base_today.month(),
+            base_today.day()
+        ),
         day_number: format!("{:02}", base_today.day()),
         month_cn: MONTHS_CN[(base_today.month() - 1) as usize].to_string(),
         year: base_today.year().to_string(),
@@ -751,7 +983,11 @@ pub fn query_board(path: &Path, query: &BoardQuery, base_today: NaiveDate) -> Re
         today,
         completed_today,
         upcoming_groups: groups,
-        older: OlderPage { total: older_total, items: older_items, next_cursor },
+        older: OlderPage {
+            total: older_total,
+            items: older_items,
+            next_cursor,
+        },
         tag_options,
         history_matches,
         all_tags,
@@ -766,13 +1002,14 @@ pub fn quick_board(path: &Path, base_today: NaiveDate) -> Result<TodayBoard> {
 }
 
 pub fn check_writable(path: &Path) -> Result<()> {
-    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(|e| match e {
-        rusqlite::Error::SqliteFailure(f, _) if f.code == rusqlite::ErrorCode::ReadOnly => {
-            TodoError::new("READ_ONLY", "数据库文件当前为只读，无法写入")
-        }
-        other => db_error(other),
-    })?;
+    let conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_WRITE).map_err(
+        |e| match e {
+            rusqlite::Error::SqliteFailure(f, _) if f.code == rusqlite::ErrorCode::ReadOnly => {
+                TodoError::new("READ_ONLY", "数据库文件当前为只读，无法写入")
+            }
+            other => db_error(other),
+        },
+    )?;
     let _ = conn.busy_timeout(Duration::from_millis(100));
     Ok(())
 }
-
