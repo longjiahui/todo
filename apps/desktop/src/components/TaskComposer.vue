@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from "vue";
-import { Plus, RotateCcw, X } from "lucide-vue-next";
-import { api, toTodoError } from "../api";
-import type { TagOption, Task } from "../types";
+import { Plus, RotateCcw } from "@lucide/vue";
+import { api, toTodoError } from "@/api";
+import type { TagOption, Task } from "@/types";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import PriorityPicker from "@/components/PriorityPicker.vue";
+import TagEditor from "@/components/TagEditor.vue";
 
 const props = defineProps<{
   projectId: string | null;
@@ -20,13 +27,12 @@ const priority = ref(2);
 const dueMode = ref<"today" | "tomorrow" | "+2" | "custom">("today");
 const customDate = ref("");
 const tags = ref<string[]>([]);
-const tagInput = ref("");
 const showDetails = ref(false);
 const error = ref("");
 const busy = ref(false);
-const titleEl = ref<HTMLInputElement | null>(null);
-const noteEl = ref<HTMLTextAreaElement | null>(null);
-const tagEl = ref<HTMLInputElement | null>(null);
+const titleEl = ref<InstanceType<typeof Input> | null>(null);
+const noteEl = ref<InstanceType<typeof Textarea> | null>(null);
+const tagEditorRef = ref<InstanceType<typeof TagEditor> | null>(null);
 
 const dueValue = computed(() => {
   if (dueMode.value === "custom") return customDate.value || "today";
@@ -34,39 +40,26 @@ const dueValue = computed(() => {
 });
 const isNonDefault = computed(() => priority.value !== 2 || dueValue.value !== "today" || tags.value.length > 0);
 
+function focusTitle() {
+  const el = titleEl.value?.$el as HTMLInputElement | undefined;
+  el?.focus();
+  el?.select();
+}
+
 function focus() {
-  titleEl.value?.focus();
-  titleEl.value?.select();
+  focusTitle();
 }
 
-function addTag(raw: string) {
-  const parts = raw.split(/[,，;；]/).map((s) => s.trim().replace(/^#+/, "").trim()).filter(Boolean);
-  for (const tag of parts) {
-    if (tags.value.includes(tag)) continue;
-    if (tag.length > 24) {
-      error.value = "单个标签不能超过 24 个字";
-      return;
-    }
-    if (tags.value.length >= 8) {
-      error.value = "一个任务最多 8 个标签";
-      return;
-    }
-    tags.value.push(tag);
-  }
-  tagInput.value = "";
+function onDueModeChange(value: unknown) {
+  if (value === "today" || value === "tomorrow" || value === "+2" || value === "custom") dueMode.value = value;
 }
 
-function onTagKey(e: KeyboardEvent) {
-  if (e.key === "Enter" || e.key === "," || e.key === "，" || e.key === ";" || e.key === "；") {
-    e.preventDefault();
-    if (tagInput.value.trim()) addTag(tagInput.value);
-  } else if (e.key === "Backspace" && !tagInput.value && tags.value.length) {
-    tags.value.pop();
-  }
+function setError(message: string) {
+  error.value = message;
 }
 
 function pickExistingTag(name: string) {
-  if (!tags.value.includes(name) && tags.value.length < 8) tags.value.push(name);
+  if (!tags.value.includes(name) && tags.value.length < 8) tags.value = [...tags.value, name];
 }
 
 function resetOptions() {
@@ -74,22 +67,15 @@ function resetOptions() {
   dueMode.value = "today";
   customDate.value = "";
   tags.value = [];
-  tagInput.value = "";
   error.value = "";
-}
-
-function resetAll() {
-  title.value = "";
-  note.value = "";
-  resetOptions();
 }
 
 async function submit() {
   if (busy.value || props.disabled || !props.projectId) return;
-  if (tagInput.value.trim()) addTag(tagInput.value);
+  tagEditorRef.value?.commitTag();
   if (!title.value.trim()) {
     error.value = "先写下任务标题";
-    titleEl.value?.focus();
+    focusTitle();
     return;
   }
   error.value = "";
@@ -107,7 +93,7 @@ async function submit() {
     note.value = "";
     emit("created", task);
     await nextTick();
-    titleEl.value?.focus();
+    focusTitle();
   } catch (e) {
     error.value = toTodoError(e).message;
     await nextTick();
@@ -118,21 +104,32 @@ async function submit() {
 
 function openDetails() {
   showDetails.value = true;
-  nextTick(() => noteEl.value?.focus());
+  nextTick(() => {
+    const el = noteEl.value?.$el as HTMLTextAreaElement | undefined;
+    el?.focus();
+  });
 }
 
 defineExpose({ focus });
 </script>
 
 <template>
-  <form class="composer" :class="{ disabled }" @submit.prevent="submit">
-    <div class="composer-main">
-      <div class="composer-input-wrap">
-        <Plus :size="20" :stroke-width="2.8" class="composer-plus" aria-hidden="true" />
-        <input
+  <form
+    :class="
+      cn(
+        'rounded-2xl border border-border/70 bg-card p-2 text-card-foreground shadow-sm transition-shadow focus-within:ring-2 focus-within:ring-ring/30',
+        disabled && 'opacity-60',
+      )
+    "
+    @submit.prevent="submit"
+  >
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative min-w-[200px] flex-1">
+        <Plus class="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-primary" aria-hidden="true" />
+        <Input
           ref="titleEl"
           v-model="title"
-          class="composer-title"
+          class="h-11 border-transparent bg-transparent pl-8 text-base font-medium shadow-none focus-visible:border-transparent focus-visible:ring-0 dark:bg-transparent"
           type="text"
           maxlength="200"
           placeholder="添加任务：写点什么，回车就行"
@@ -141,53 +138,79 @@ defineExpose({ focus });
           @input="error = ''"
         />
       </div>
-      <div class="prio-picker" role="group" aria-label="优先级">
-        <button v-for="p in [1, 2, 3]" :key="p" type="button" class="prio-opt" :class="[`p${p}`, { on: priority === p }]" :aria-pressed="priority === p" :disabled="disabled" @click="priority = p">
-          P{{ p }} <small>{{ p === 1 ? "高" : p === 2 ? "中" : "低" }}</small>
+      <PriorityPicker v-model="priority" :disabled="disabled" />
+      <Select :model-value="dueMode" :disabled="disabled" @update:model-value="onDueModeChange">
+        <SelectTrigger class="h-8 w-[92px] rounded-lg text-xs font-medium" aria-label="到期日">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="today">今天</SelectItem>
+          <SelectItem value="tomorrow">明天</SelectItem>
+          <SelectItem value="+2">后天</SelectItem>
+          <SelectItem value="custom">选择日期…</SelectItem>
+        </SelectContent>
+      </Select>
+      <Input
+        v-if="dueMode === 'custom'"
+        v-model="customDate"
+        class="h-8 w-[150px] rounded-lg text-xs"
+        type="date"
+        aria-label="自定义到期日"
+        :disabled="disabled"
+      />
+      <Button v-if="!showDetails" type="button" variant="ghost" size="sm" class="text-muted-foreground" :disabled="disabled" @click="openDetails">
+        ＋ 详情
+      </Button>
+      <Button
+        v-if="isNonDefault"
+        type="button"
+        variant="ghost"
+        size="sm"
+        class="text-muted-foreground"
+        title="重置优先级、日期和标签"
+        :disabled="disabled"
+        @click="resetOptions"
+      >
+        <RotateCcw class="size-3.5" aria-hidden="true" />
+        重置
+      </Button>
+      <Button type="submit" size="sm" class="h-9 px-4" :disabled="disabled || busy">
+        {{ busy ? "添加中…" : "添加 ↵" }}
+      </Button>
+    </div>
+
+    <div v-if="showDetails" class="mt-2 flex flex-wrap items-start gap-2 border-t border-border/60 pt-3">
+      <TagEditor
+        ref="tagEditorRef"
+        v-model="tags"
+        class="basis-full sm:flex-1"
+        :disabled="disabled"
+        @error="setError"
+      />
+      <Textarea
+        ref="noteEl"
+        v-model="note"
+        rows="1"
+        class="min-h-16 min-w-[140px] flex-1 basis-full resize-y text-[13px] sm:basis-[240px]"
+        placeholder="备注（可选）"
+        aria-label="备注"
+        :disabled="disabled"
+      />
+      <div v-if="existingTags.length" class="flex basis-full flex-wrap items-center gap-1.5 text-[11.5px] font-medium text-muted-foreground">
+        <span>已有标签</span>
+        <button
+          v-for="tg in existingTags.slice(0, 8)"
+          :key="tg.name"
+          type="button"
+          class="rounded-full border border-dashed border-border px-2 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
+          :disabled="disabled || tags.includes(tg.name)"
+          @click="pickExistingTag(tg.name)"
+        >
+          #{{ tg.name }}
         </button>
       </div>
-      <label class="due-select-wrap">
-        <span class="sr-only">到期日</span>
-        <select v-model="dueMode" class="due-select" :disabled="disabled">
-          <option value="today">今天</option>
-          <option value="tomorrow">明天</option>
-          <option value="+2">后天</option>
-          <option value="custom">选择日期…</option>
-        </select>
-      </label>
-      <input v-if="dueMode === 'custom'" v-model="customDate" class="date-input compact" type="date" aria-label="自定义到期日" :disabled="disabled" />
-      <button v-if="!showDetails" type="button" class="ghost-btn" :disabled="disabled" @click="openDetails">＋ 详情</button>
-      <button v-if="isNonDefault" type="button" class="reset-btn" title="重置优先级、日期和标签" :disabled="disabled" @click="resetOptions">
-        <RotateCcw :size="14" :stroke-width="2.4" aria-hidden="true" /> 重置
-      </button>
-      <button type="submit" class="add-btn" :disabled="disabled || busy">
-        {{ busy ? "添加中…" : "添加 ↵" }}
-      </button>
     </div>
-    <div v-if="showDetails" class="composer-details">
-      <div class="tag-editor" :class="{ 'has-focus': false }">
-        <span v-for="(tg, i) in tags" :key="tg" class="tag-chip">
-          #{{ tg }}
-          <button type="button" :aria-label="`移除标签 ${tg}`" :disabled="disabled" @click="tags.splice(i, 1)"><X :size="12" :stroke-width="2.8" aria-hidden="true" /></button>
-        </span>
-        <input
-          ref="tagEl"
-          v-model="tagInput"
-          type="text"
-          maxlength="26"
-          placeholder="输入标签，回车确认"
-          aria-label="标签"
-          :disabled="disabled"
-          @keydown="onTagKey"
-          @blur="tagInput.trim() && addTag(tagInput)"
-        />
-      </div>
-      <textarea ref="noteEl" v-model="note" class="note-input" rows="1" placeholder="备注（可选）" aria-label="备注" :disabled="disabled" />
-      <div v-if="existingTags.length" class="tag-suggest">
-        <span>已有标签</span>
-        <button v-for="tg in existingTags.slice(0, 8)" :key="tg.name" type="button" class="suggest-chip" :disabled="disabled || tags.includes(tg.name)" @click="pickExistingTag(tg.name)">#{{ tg.name }}</button>
-      </div>
-    </div>
-    <div v-if="error" class="composer-error" role="alert">{{ error }}</div>
+
+    <p v-if="error" class="mt-2 px-1 text-xs font-medium text-destructive" role="alert">{{ error }}</p>
   </form>
 </template>

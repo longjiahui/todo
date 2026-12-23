@@ -46,7 +46,6 @@ export const api = {
   deleteTask: (projectId: string, id: number) =>
     invoke<Task>("delete_task_cmd", { projectId, id }),
   setWindowDirty: (dirty: boolean) => invoke<void>("set_window_dirty", { dirty }),
-  setTrayNoticeSeen: () => invoke<void>("set_tray_notice_seen"),
   finalizeClose: () => invoke<void>("finalize_close"),
   performQuit: () => invoke<void>("perform_quit"),
 };

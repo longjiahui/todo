@@ -45,12 +45,6 @@ pub struct ProjectRecord {
     pub revision: i64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase", default)]
-pub struct Settings {
-    pub tray_notice_seen: bool,
-}
-
 pub fn app_root() -> PathBuf {
     if let Ok(custom) = std::env::var("TODO_HOME") {
         if !custom.trim().is_empty() {
@@ -68,10 +62,6 @@ pub fn projects_dir(root: &Path) -> PathBuf {
 
 pub fn registry_path(root: &Path) -> PathBuf {
     root.join("registry.json")
-}
-
-pub fn settings_path(root: &Path) -> PathBuf {
-    root.join("settings.json")
 }
 
 fn desktop_lock_path(root: &Path) -> PathBuf {
@@ -160,20 +150,6 @@ pub fn save_registry(root: &Path, reg: &Registry) -> Result<()> {
     let raw =
         serde_json::to_vec_pretty(reg).map_err(|e| TodoError::new("FILE_IO", e.to_string()))?;
     atomic_write(&registry_path(root), &raw)
-}
-
-pub fn load_settings(root: &Path) -> Settings {
-    fs::read_to_string(settings_path(root))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
-}
-
-pub fn save_settings(root: &Path, settings: &Settings) -> Result<()> {
-    ensure_root(root)?;
-    let raw = serde_json::to_vec_pretty(settings)
-        .map_err(|e| TodoError::new("FILE_IO", e.to_string()))?;
-    atomic_write(&settings_path(root), &raw)
 }
 
 pub fn clean_path(path: &Path) -> String {

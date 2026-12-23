@@ -14,7 +14,7 @@ todo/                            # 本仓库根目录（工作区的 todo 子目
 ├── crates/todo-core/           # SQLite、校验、看板查询、项目登记
 ├── apps/cli/                   # todo.exe：全 JSON CLI
 ├── apps/desktop/
-│   ├── src/                    # Vue 3 + TypeScript 界面
+│   ├── src/                    # Vue 3 + TypeScript + Tailwind CSS v4 + shadcn-vue 界面
 │   └── src-tauri/              # Tauri 多窗口、托盘、命令
 ├── scripts/                    # build.mjs / verify.mjs
 ├── assets/icon.svg             # 品牌图标源
@@ -53,7 +53,8 @@ pnpm build:web           # 只构建前端
 
 - 应用数据根目录：`dirs::data_dir()/TodoToday`（Windows 为 `%APPDATA%\TodoToday`）。
 - 默认项目目录：`<数据根>/TodoProjects/`，新建项目时可在系统保存对话框中改为任意位置。
-- 登记表：`<数据根>/registry.json`；界面偏好：`<数据根>/settings.json`。
+- 登记表：`<数据根>/registry.json`。
+- 界面主题（跟随系统 / 浅色 / 深色，默认跟随系统）只存在 WebView 的 `localStorage["todotoday.theme"]`，不写入数据目录；同源窗口通过 `storage` 事件与 Tauri 前端事件 `theme-changed` 保持同步。
 - 一个项目就是一个 `.db` 文件，库内保存任务、项目 ID、显示名与 `revision`；重命名只改显示名，不碰文件名。
 - `TODO_HOME` 环境变量可覆盖数据根目录（测试隔离用），`TODO_DESKTOP_EXE` 可覆盖 `view` 查找桌面端的位置。
 
@@ -62,7 +63,7 @@ pnpm build:web           # 只构建前端
 - 一个窗口同一时刻只绑定一个项目；一个项目至多一个窗口。
 - 在当前窗口切换未打开的项目 = 改绑当前窗；切到另一窗口已打开的项目 = 只聚焦那扇窗，当前窗不变。
 - 新建、打开 `.db`、`view`、托盘最近项目 = 打开或聚焦项目自己的窗口；零窗口时优先复用唯一的空状态窗。
-- 关闭窗口即销毁；关掉最后一扇窗口后应用留在托盘。首次关闭最后一扇窗时在窗口内说明一次，之后不再提示；退出只在托盘菜单。
+- 关闭窗口即销毁；关掉最后一扇窗口后应用留在托盘，不再询问或提示；退出只在托盘菜单（“退出今日待办”）。
 - 冷启动只恢复上次活动项目窗口，不恢复多窗口会话。
 
 ## 托盘

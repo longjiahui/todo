@@ -106,7 +106,7 @@ todo --db <路径> view
 - 一个窗口只绑定一个项目；**一个项目最多一个窗口**；`projectId = null` 的空状态窗口全应用最多一个，且只在没有其他窗口时出现。
 - 切换器点未打开项目：当前窗口改绑；点已在另一窗打开的项目：只还原并聚焦那扇窗，当前窗不变。
 - 新建、打开 `.db`、`view`、托盘最近项目：打开或聚焦项目自己的窗口；有空状态窗则复用，否则新开。
-- 关闭窗口即销毁并释放绑定；关掉最后一扇窗后应用留在托盘。首次关闭最后一扇窗时在窗口内说明一次“关闭后仍在托盘运行”，写入 `settings.json` 的 `trayNoticeSeen`，之后不再提示。
+- 关闭窗口即销毁并释放绑定；关掉最后一扇窗后应用留在托盘，不再询问或提示。
 - 冷启动只恢复登记表中的上次活动项目窗口；上次项目文件丢失时打开空状态窗。第二次普通启动聚焦最近活动窗口，不新开窗。
 - 退出只在托盘菜单；有未保存编辑弹窗时先汇总确认。关闭带脏编辑的窗口会先在编辑弹窗内确认放弃。
 
@@ -186,7 +186,7 @@ CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 - 仅桌面端写入；名称以数据库 `meta.name` 为准，登记表里的 `name` 只用于文件丢失时展示。
 - `openProjectIds` 在每次窗口绑定/解绑/聚焦时同步，供 CLI `projects.isOpen` 使用；应用下次启动会按实际窗口重写。
 - 原子写入：同目录临时文件 → `sync_all` → 原子替换。文件损坏报 `REGISTRY_CORRUPT` 并保留原文件，不自动重置。
-- `settings.json` 仅保存 `trayNoticeSeen`。
+- 界面主题偏好（`system` / `light` / `dark`，默认 `system`）存在 WebView 的 `localStorage["todotoday.theme"]`，由前端 `useTheme` 应用到 `<html class="dark">` 与 `colorScheme`；同源窗口通过 `storage` 事件与 Tauri 前端事件 `theme-changed` 同步，不改动数据目录，也不需要 Tauri 命令。
 - `desktop.lock` 由桌面端进程独占持有（退出或崩溃时由系统自动释放）；`view` 先试锁判断桌面端是否真的在运行，再结合 `openProjectIds` 决定返回 `opened` 还是 `focused`，因此不会把崩溃后残留的登记误报为已聚焦。
 - Windows 上 `view` 通过 `ShellExecuteW` 拉起桌面端，不继承调用方的 stdio 管道，`todo view | ...` 会立即返回。
 

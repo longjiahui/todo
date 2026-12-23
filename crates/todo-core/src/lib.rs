@@ -15,8 +15,7 @@ pub use error::TodoError;
 pub use model::*;
 pub use registry::{
     acquire_desktop_lock, app_root, clean_path, create_project, desktop_is_running, list_projects,
-    load_registry, load_settings, project_ref_by_id, projects_dir, register_existing,
-    relocate_project, rename_project, resolve_project_selector, save_settings, set_active_project,
-    set_open_project_ids, trash_project, unregister_project, ProjectRecord, Registry,
-    RegistryEntry, Settings,
+    load_registry, project_ref_by_id, projects_dir, register_existing, relocate_project,
+    rename_project, resolve_project_selector, set_active_project, set_open_project_ids,
+    trash_project, unregister_project, ProjectRecord, Registry, RegistryEntry,
 };

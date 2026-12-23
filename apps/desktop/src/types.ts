@@ -37,7 +37,6 @@ export interface WindowContext {
   projectId: string | null;
   project: ProjectContext | null;
   projects: ProjectRecord[];
-  trayNoticeSeen: boolean;
   defaultProjectsDir: string;
 }
 

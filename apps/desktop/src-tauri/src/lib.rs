@@ -63,7 +63,6 @@ pub struct WindowContext {
     pub project_id: Option<String>,
     pub project: Option<ProjectContext>,
     pub projects: Vec<ProjectRecord>,
-    pub tray_notice_seen: bool,
     pub default_projects_dir: String,
 }
 
@@ -664,7 +663,6 @@ async fn get_context(
         project_id,
         project,
         projects,
-        tray_notice_seen: load_settings(&state.root).tray_notice_seen,
         default_projects_dir: projects_dir(&state.root).to_string_lossy().to_string(),
     })
 }
@@ -927,13 +925,6 @@ async fn set_window_dirty(
 }
 
 #[tauri::command]
-async fn set_tray_notice_seen(state: State<'_, AppState>) -> Result<(), TodoError> {
-    let mut settings = load_settings(&state.root);
-    settings.tray_notice_seen = true;
-    save_settings(&state.root, &settings)
-}
-
-#[tauri::command]
 async fn finalize_close(app: AppHandle, window: WebviewWindow) {
     retire_window(&app, window.label());
 }
@@ -1100,7 +1091,6 @@ pub fn run() {
             reschedule_task_cmd,
             delete_task_cmd,
             set_window_dirty,
-            set_tray_notice_seen,
             finalize_close,
             perform_quit,
         ])
