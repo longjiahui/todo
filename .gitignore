@@ -3,16 +3,6 @@ node_modules/
 /apps/desktop/dist/
 /coverage/
 /bin/
-/.todos/
-/docs/
-/.ta/
-/opencode.jsonc
-/.opencode/*
-!/.opencode/skills/
-/.opencode/skills/*
-!/.opencode/skills/todo/
-/.opencode/skills/todo/*
-!/.opencode/skills/todo/SKILL.md
 /apps/desktop/src-tauri/gen/
 *.log
 .DS_Store

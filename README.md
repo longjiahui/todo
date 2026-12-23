@@ -2,11 +2,12 @@
 
 一个本地优先、一项目一 `.db` 的待办工具：Tauri 桌面端负责看板、多窗口、托盘与项目管理，Rust CLI 提供全 JSON 的终端接口。两者共用 `todo-core`，没有第二套数据规则。
 
+项目仓库位于工作区的 `todo/` 子目录；OpenCode 技能入口在工作区 `.opencode/skills/todo/SKILL.md`，不属于本仓库。
+
 ## 目录
 
 ```text
-.
-├── .opencode/skills/todo/SKILL.md  # OpenCode 技能入口（唯一留在 .opencode 的文件）
+todo/                            # 本仓库根目录（工作区的 todo 子目录）
 ├── REFERENCE.md                # CLI 协议、数据模型与排障手册
 ├── Cargo.toml                  # Rust workspace
 ├── crates/todo-core/           # SQLite、校验、看板查询、项目登记
@@ -29,6 +30,7 @@
 ## 开发与构建
 
 ```bash
+cd todo
 pnpm install
 pnpm dev                 # 启动 Vite + Tauri 开发窗口
 pnpm verify              # 格式、Clippy、Rust 测试、前端测试、类型检查与前端构建
@@ -40,10 +42,11 @@ pnpm build:web           # 只构建前端
 
 ## 运行
 
-- 桌面端：直接运行 `bin/todo-desktop.exe`。没有项目时进入空状态，新建或打开 `.db`；已有登记项目时恢复上次活动项目窗口。
-- 仓库根就是工作区根目录（`C:\Users\longj\Desktop\opencode-default-workspace`）；所有命令都在根目录执行。
-- 终端：`bin/todo.exe --help`，或在仓库根执行 `bin/todo.exe projects`。
-- 从终端唤起桌面端：`bin/todo.exe --project "我的待办" view`，或 `bin/todo.exe --db "D:/待办/学习.db" view`。`view` 会在项目窗口已存在时聚焦它，否则复用空状态窗或新开窗；未登记的合法 `--db` 会自动登记。
+以下命令默认在工作区根目录（`C:\Users\longj\Desktop\opencode-default-workspace`）执行；项目仓库在 `todo/`。
+
+- 桌面端：直接运行 `todo/bin/todo-desktop.exe`。没有项目时进入空状态，新建或打开 `.db`；已有登记项目时恢复上次活动项目窗口。
+- 终端：`todo/bin/todo.exe --help`，或 `todo/bin/todo.exe projects`；进入 `todo/` 后也可写 `bin/todo.exe`。
+- 从终端唤起桌面端：`todo/bin/todo.exe --project "我的待办" view`，或 `todo/bin/todo.exe --db "D:/待办/学习.db" view`。`view` 会在项目窗口已存在时聚焦它，否则复用空状态窗或新开窗；未登记的合法 `--db` 会自动登记。
 
 ## 数据位置
 
@@ -73,7 +76,7 @@ pnpm build:web           # 只构建前端
 
 - `crates/todo-core/tests/core.rs`：建库、CRUD、幂等、校验、列表与日期筛选、游标绑定、历史分页、项目登记与身份校验。
 - `apps/cli/tests/cli.rs`：全 JSON 协议、选择器、退出码、`--db` 不登记、`projects` 例外、`view` 失败路径。
-- `apps/desktop/src/**/*.test.ts`：前端错误映射与交互单元测试；多窗口/托盘依赖真实 Tauri 窗口，通过 `pnpm dev` 或 `bin/todo-desktop.exe` 人工冒烟。
+- `apps/desktop/src/**/*.test.ts`：前端错误映射与交互单元测试；多窗口/托盘依赖真实 Tauri 窗口，通过 `pnpm dev` 或 `todo/bin/todo-desktop.exe` 人工冒烟。
 
 ## 边界
 

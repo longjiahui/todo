@@ -2,13 +2,15 @@
 
 ## 1. 运行入口
 
-项目根目录是工作区根目录，构建产物在 `bin/`：
+项目仓库位于工作区的 `todo/` 子目录，构建产物在 `todo/bin/`。以下命令在工作区根目录执行：
 
 ```bash
-bin/todo.exe              # CLI（Windows）
-bin\todo.exe              # PowerShell / cmd 同样可用
-bin/todo-desktop.exe      # 桌面端
+todo/bin/todo.exe              # CLI（Windows）
+todo\bin\todo.exe              # PowerShell / cmd 同样可用
+todo/bin/todo-desktop.exe      # 桌面端
 ```
+
+进入 `todo/` 后可直接写 `bin/todo.exe`、`bin/todo-desktop.exe`。OpenCode 技能入口位于工作区 `.opencode/skills/todo/SKILL.md`，不在本仓库内。
 
 `TODO_HOME` 可覆盖应用数据根目录（测试隔离），`TODO_DESKTOP_EXE` 可覆盖 `view` 启动的桌面端路径。数据根目录默认是 `dirs::data_dir()/TodoToday`，Windows 为 `%APPDATA%\TodoToday`。
 
@@ -192,8 +194,8 @@ CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 
 | 现象 | 处理 |
 | --- | --- |
-| `bin/todo.exe` 不存在 | 在根目录执行 `pnpm build`；需要 Rust 1.94+、Node 20+、pnpm 10 |
-| `view` 报 `VIEW_FAILED` | 确认 `bin/todo-desktop.exe` 与 `todo.exe` 同目录，或设置 `TODO_DESKTOP_EXE` |
+| `todo/bin/todo.exe` 不存在 | 在 `todo/` 执行 `pnpm build`；需要 Rust 1.94+、Node 20+、pnpm 10 |
+| `view` 报 `VIEW_FAILED` | 确认 `todo/bin/todo-desktop.exe` 与 `todo.exe` 同目录，或设置 `TODO_DESKTOP_EXE` |
 | 命令报 `USAGE` | 选择器必须写在子命令前，且只能给一个；用 `todo projects` 查名称 |
 | 桌面窗口不刷新 CLI 修改 | 后端约 1.2 秒内监听到 `revision` 变化；窗口重新聚焦也会刷新。超过数秒未更新时重开窗口并保留日志 |
 | 关闭窗口后找不到应用 | 应用留在托盘；左键托盘图标恢复最近窗口，右键“退出今日待办”才真正退出 |
