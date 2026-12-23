@@ -1,136 +1,210 @@
 # Todo 参考手册
 
-## 命令前缀
+## 1. 运行入口
 
-在项目根目录执行：
+项目根目录是工作区根目录，构建产物在 `bin/`：
 
 ```bash
-python .opencode/skills/todo/scripts/todo.py <命令> [参数]
+bin/todo.exe              # CLI（Windows）
+bin\todo.exe              # PowerShell / cmd 同样可用
+bin/todo-desktop.exe      # 桌面端
 ```
 
-没有子命令时等价于 `today`。Windows 上若 `python` 不可用，把 `python` 换成 `py -3`。
+`TODO_HOME` 可覆盖应用数据根目录（测试隔离），`TODO_DESKTOP_EXE` 可覆盖 `view` 启动的桌面端路径。数据根目录默认是 `dirs::data_dir()/TodoToday`，Windows 为 `%APPDATA%\TodoToday`。
 
-## 命令速查
+## 2. CLI 选择器
 
-| 命令 | 作用 | 常用参数 |
+```text
+todo --project <名称或ID> <命令> [参数]
+todo --db <路径> <命令> [参数]
+todo projects
+```
+
+- 除 `projects` 外，每条命令必须且只能带一个选择器，且必须写在子命令之前。
+- 同时给 `--project` 和 `--db`、都不给、把选择器写到子命令之后：`USAGE`，退出码 2。
+- `--project` 按登记表匹配：先精确匹配完整项目 ID，再匹配显示名（去首尾空格、拉丁字母忽略大小写）。重名在登记层被禁止，若仍不唯一会报 `PROJECT_NOT_FOUND` 并提示改用 ID。
+- `--db` 必须指向已存在且校验通过的 v2 待办库；相对路径按调用时工作目录解析。普通命令不登记；只有 `view` 登记未登记的合法库。
+- 项目名/路径含空格或中文时直接用 shell 原生引号，例如 `--project "工作台 2026"`、`--db "D:/待办/学习 2026.db"`。
+
+## 3. 命令与返回
+
+### projects
+
+无选择器。只读登记表，不创建文件。
+
+```json
+{"ok":true,"data":{"projects":[{"id":"uuid","name":"我的待办","path":"C:\\...\\我的待办.db","lastOpenedAt":"2026-12-23T17:17:49+08:00","lastActive":true,"isOpen":false,"exists":true}]}}
+```
+
+`isOpen` 来自桌面端维护的打开窗口集合；`lastActive` 是登记表中的上次活动项目（冷启动恢复用），不代表当前前台窗口。
+
+### today
+
+`data` 包含：`project{id,name,path,revision}`、`date`、`stats`、`overdue[]`、`today[]`、`done[]`（仅今日完成）。`stats`：`dueToday`、`overdue`、`doneToday`、`total`、`remaining`、`percent`。`total = dueToday + overdue + doneToday`，`remaining = dueToday + overdue`，`percent = round(doneToday / total * 100)`，无任务时为 0。
+
+### add / edit / done / undo / reschedule / delete
+
+- `add <标题> [--due 时间] [--priority 1|2|3] [--tag 标签]... [--note 文本]`：返回 `{"task":Task}`。默认今天、P2。
+- `edit <id> [--title] [--due] [--priority] [--tag]... [--clear-tags] [--note] [--clear-note]`：至少一项；`--tag` 为整体替换，`--tag` 与 `--clear-tags` 互斥，`--note` 与 `--clear-note` 互斥；已完成任务禁止改 `--due`（`TASK_DONE`）。返回 `{"task":Task}`。
+- `done <id>` / `undo <id>`：幂等；已是目标状态时不写入、不更新时间戳。
+- `reschedule <id> <时间>`：只改到期日；已完成任务报 `TASK_DONE`。
+- `delete <id>`：永久删除，返回 `{"deleted":Task}`；没有撤销令牌、延迟删除或回收站。
+
+`Task`：
+
+```json
+{"id":12,"title":"写周报","due":"2026-12-24","priority":1,"tags":["工作"],"note":"周五前同步","done":false,"completedAt":null,"createdAt":"2026-12-23T17:20:00+08:00","updatedAt":"2026-12-23T17:20:00+08:00"}
+```
+
+时间字段为带本地时区偏移的 ISO 8601；`completedAt` 未完成时为 `null`。`due` 为本地日历日 `YYYY-MM-DD`。
+
+### list
+
+```text
+todo --project X list [--state open|done] [--tag 标签] [--query 文本] [--done-from YYYY-MM-DD] [--done-to YYYY-MM-DD] [--limit 1..200] [--cursor 游标]
+```
+
+- `state` 默认 `open`。`open` 按到期日升序 → 优先级升序 → ID 升序；`done` 按完成时间倒序 → ID 倒序。返回 `{"items":[Task],"nextCursor":string|null}`。
+- `--tag` 精确匹配；`--query` 忽略大小写匹配标题、备注、标签及 `#标签`。
+- `--done-from/--done-to` 含边界，只能与 `--state done` 一起使用，否则 `INVALID_ARGUMENT`；开始晚于结束报 `INVALID_DATE`。
+- 游标绑定 `state/tag/query/doneFrom/doneTo`；改筛选条件、伪造或损坏游标报 `INVALID_CURSOR`。
+- `--limit` 必须在 1 到 200 之间。
+
+### view
+
+```text
+todo --project <名称或ID> view
+todo --db <路径> view
+```
+
+- `--db` 是未登记的合法 v2 库：先登记（名称取库内显示名；重名追加 `（2）`），再开窗。
+- 应用未运行：冷启动并只打开该项目窗口。应用已运行：已有该项目窗口（含最小化、被系统隐藏、在其他虚拟桌面）则还原聚焦，返回 `outcome:"focused"`；否则复用空状态窗或新开窗，返回 `opened`。不产生重复窗口。
+- 返回：`{"outcome":"opened|focused","project":{...},"registered":true}`。
+- 找不到桌面端或启动失败：`VIEW_FAILED`（5），已登记的合法项目保留登记。`--project` 指向的登记文件丢失报 `DB_NOT_FOUND`（5）。
+
+## 4. 输出信封与错误
+
+- 成功：stdout 恰好一行紧凑 UTF-8 JSON（无缩进、无日志、无 BOM），`{"ok":true,"data":...}`，退出码 0，stderr 为空。
+- 失败：stdout 为空，stderr 恰好一行 `{"ok":false,"error":{"code":"...","message":"中文说明","details":{...}}}`。
+- `--help` / `--version` 是纯文本并退出 0。
+
+| 退出码 | 含义 | 错误码 |
 | --- | --- | --- |
-| `today` | 今日视图：逾期 / 今天 / 已完成 + 进度条 | 无 |
-| `add` | 添加任务，默认今天、P2 | `标题...`（可多个）、`-d/--date`、`-p/--priority`、`-t/--tag`、`-n/--note` |
-| `done` | 标记完成 | `ID...` |
-| `undo` | 撤销完成 | `ID...` |
-| `mv` / `move` | 改期 | `ID... 日期` |
-| `edit` | 修改单条任务 | `ID`、`--title`、`-d`、`-p`、`-t`、`-n` |
-| `rm` | 删除（不可恢复） | `ID...` |
-| `show` | 单条详情（含完整备注） | `ID` |
-| `list` / `ls` | 列表 / 搜索 / 历史 | `--all`、`--done`、`--tag`、`-q/--q`、`--limit`、`--notes` |
-| `view` / `board` | 生成 `.todos/board.html` 只读看板快照 | `--no-open` 不自动开浏览器 |
+| 0 | 成功 | — |
+| 2 | 用法或参数校验 | `USAGE`、`TITLE_EMPTY`、`INVALID_TITLE`、`INVALID_DATE`、`INVALID_PRIORITY`、`INVALID_TAG`、`NO_CHANGES`、`CONFLICTING_FLAGS`、`INVALID_ARGUMENT`、`INVALID_CURSOR` |
+| 3 | 目标不存在 | `PROJECT_NOT_FOUND`、`TASK_NOT_FOUND` |
+| 4 | 状态冲突 / 可重试忙 | `TASK_DONE`、`DB_BUSY`、`PROJECT_OPEN`、`PROJECT_OPEN_OTHER`、`PROJECT_NAME_CONFLICT` |
+| 5 | 文件、数据库或开窗失败 | `DB_NOT_FOUND`、`NOT_A_TODO_DB`、`SCHEMA_TOO_NEW`、`DB_CORRUPT`、`READ_ONLY`、`WRITE_FAILED`、`REGISTRY_CORRUPT`、`PROJECT_PATH_EXISTS`、`INVALID_PATH`、`DUPLICATE_PROJECT`、`TRASH_FAILED`、`VIEW_FAILED`、`FILE_IO`、`MIGRATION_FAILED` |
+| 1 | 未预期内部错误 | `INTERNAL` |
 
-### 日期
+## 5. 桌面端
 
-- 默认 `today`。
-- 支持：`today`、`tomorrow`、`yesterday`、`+N`、`-N`、`YYYY-MM-DD`、`今天`、`明天`、`后天`、`昨天`。
-- “周五 / 下周一”等由调用方换算成 `YYYY-MM-DD` 再传，脚本不做自然语言日期解析。
-- 逾期任务不会自动顺延；`today` 会一直把它们列在“逾期”区，直到完成或 `mv`。
+### 多窗口与路由
 
-### 优先级
+- 一个窗口只绑定一个项目；**一个项目最多一个窗口**；`projectId = null` 的空状态窗口全应用最多一个，且只在没有其他窗口时出现。
+- 切换器点未打开项目：当前窗口改绑；点已在另一窗打开的项目：只还原并聚焦那扇窗，当前窗不变。
+- 新建、打开 `.db`、`view`、托盘最近项目：打开或聚焦项目自己的窗口；有空状态窗则复用，否则新开。
+- 关闭窗口即销毁并释放绑定；关掉最后一扇窗后应用留在托盘。首次关闭最后一扇窗时在窗口内说明一次“关闭后仍在托盘运行”，写入 `settings.json` 的 `trayNoticeSeen`，之后不再提示。
+- 冷启动只恢复登记表中的上次活动项目窗口；上次项目文件丢失时打开空状态窗。第二次普通启动聚焦最近活动窗口，不新开窗。
+- 退出只在托盘菜单；有未保存编辑弹窗时先汇总确认。关闭带脏编辑的窗口会先在编辑弹窗内确认放弃。
 
-- `high` / `h` / `p1` / `1` / `高` → **P1**
-- `med` / `medium` / `m` / `p2` / `2` / `中` / `normal` → **P2**（默认）
-- `low` / `l` / `p3` / `3` / `低` → **P3**
+### 看板与任务操作
 
-### 标签与备注
+- 自绘标题栏：项目切换器、拖拽区、管理项目、最小化/最大化/关闭；双击拖拽区最大化，保留系统贴边与 Snap Layouts。
+- 看板：逾期 / 今天 / 已完成面板 + 深色“接下来”侧栏；状态筛选“全部 / 待办 / 已完成”；标签单选精确筛选；搜索当前项目。`已完成` 含今日完成与更早历史，历史每批 30 条，游标与筛选绑定。
+- 标签、搜索、状态都由 `todo-core` 查询；前端不自行重算“今天”或统计。`stats` 始终未筛选，筛选后的面板计数为当前显示条数。
+- 添加栏：默认今天、P2；标题必填；标签/备注折叠在“详情”。成功后清标题与备注，保留优先级、日期、标签并显示“重置”。标题内 `Enter` 添加；标签输入内 `Enter` 只提交标签。
+- 编辑弹窗：可改标题、优先级、标签、备注；未完成任务可改到期日；已完成任务先撤销完成再改期。有脏数据时关闭先在底栏原地确认，不叠第二层弹窗。
+- 删除任务：确认弹窗后永久删除，无撤销令牌。完成/撤销、改期、编辑均等待后端提交成功后再刷新界面；超过 150ms 显示处理中。
+- 所有项目写入在同一 SQLite 事务内递增 `revision`；后端线程每约 1.2 秒检查各打开项目的 `revision` 与本地日期，变化时通知对应窗口刷新并更新托盘。窗口聚焦也会触发一次刷新（后端监听 Focused）。
+- 日期相对词（今天/明天/后天）在添加时由后端按本地日期解析；跨天后看板由后端重算。编辑弹窗跨天不关闭，日期字段为绝对日期。
 
-- 标签用逗号分隔，自动去掉 `#`、去重：`-t "工作,周报"` 或 `-t "#工作，#周报"`。
-- `edit` 时 `-t ""` 清空标签，`-n ""` 清空备注。
-- `list --tag 工作` 是精确匹配；`list -q 医保` 搜索标题、备注、标签（支持 `#标签`）。
-- `list --limit 0` 显示全部；默认最多 50 条。
-- `--notes` 在列表里附带备注摘要（最多 80 字）。
+### 项目管理
 
-## 输出约定
+- 默认新项目目录 `<数据根>/TodoProjects/`；保存对话框可改任意目录，自动补 `.db`；后端以 `create_new` 创建，不覆盖已有文件。重名项目被拒绝。
+- 打开 `.db`：校验 `user_version=2`、`meta`、`tasks` 表和项目身份；非待办库、旧版、损坏、版本过高都拒绝且不登记。
+- 重命名只改数据库中的显示名，不重命名文件；登记表名称缓存同步更新；已开窗口标题实时刷新。
+- 移除登记只对未打开的项目可用；不删除文件。
+- 重新定位只对文件丢失的项目显示；选择的文件项目 ID 必须与原登记一致。
+- 移入回收站：确认弹窗显示名称、路径、任务数与完成数；使用系统回收站（`trash` crate）。当前窗口的项目可由本窗执行，执行成功后该窗口关闭；在另一窗口打开的项目禁止操作，须先关闭那个窗口；未打开项目可直接执行。回收站失败只报错，不改登记、不降级为永久删除。
+- 文件丢失后窗口进入恢复态，保留窗口和标题；可重新定位或关闭。编辑弹窗打开期间若文件丢失，保存会失败并保留输入，不静默丢字（刷新后会退出编辑态）。
 
-`today` 示例：
+### 托盘
 
-```text
-2026-12-22 周二 | 完成 3/8 [####------] 38%
+- 一个托盘图标跟随“活动项目”：当前聚焦窗口的项目；应用不在前台时保留最后聚焦过的项目窗口；零窗口时无活动项目。切换聚焦、改绑、关闭窗口、文件丢失/恢复、数据变化、换日都会刷新托盘。
+- 左键：有窗口则还原并聚焦最近活动窗口；零窗口则打开空状态窗；应用已在前台不额外切换。
+- 右键菜单：禁用头两行显示活动项目与今日数字；分隔；“快速添加…（项目名）”；“最近项目”子菜单（最多 5 个 MRU，后缀 `✓` 当前 / `· 已打开` / `· 文件丢失`，丢失且无窗口时禁用）；分隔；“退出今日待办”。
+- 快速添加：还原并聚焦活动项目窗口，向其发送 `quick-add` 事件聚焦添加栏。若有编辑/管理/确认弹窗或有脏数据，只把窗口带到前台并提示先处理弹窗，不自动关弹窗。
+- 不做：数字角标、独立快速添加小窗、跨项目合计、系统通知/托盘气泡、按窗口列出任务。
+- 菜单在签名变化时才重建；数量口径与 `today` 的 `stats` 一致。
 
-逾期 (2)
-  P1  #1  交房租  [逾期 1 天]  #生活
-  P2  #2  预约牙医复诊  [逾期 3 天]  #健康
+### 键盘
 
-今天 (3)
-  P1  #4  回复客户邮件  #工作
-  P2  #5  买牛奶和鸡蛋  #生活
-  P3  #6  整理桌面和下载文件夹  #生活
+`Ctrl+N` 聚焦添加栏；`Ctrl+F` 聚焦搜索；`Ctrl+Shift+P` 打开项目下拉并聚焦筛选（项目超过 7 个时可见）；`Enter` 提交添加；`Ctrl+Enter` 保存编辑；`Esc` 逐层关闭弹窗/下拉/清除搜索或标签；标题栏双击最大化。没有单字母任务快捷键。
 
-已完成 (3)
-  [x]  #8  看 30 分钟设计文档  (09:40)  #学习
-  [x]  #7  晨跑 3 公里  (08:10)  #健康
-  [x]  #3  写周报并同步给团队  (17:30)  #工作
+## 6. 数据模型
 
-未来 7 天 5 条 | 更晚 1 条
-```
-
-- 进度分母 = 逾期未完成 + 今天待办 + 今天已完成；百分比与进度条按此计算。
-- “已完成”只列**今天完成**的任务（按完成时间倒序），历史用 `list --done`。
-- 逾期区按优先级、再按到期日排序；今天区按优先级排序。
-- 失败时退出码非 0，错误写到 stderr：`错误: 找不到任务：#99`。
-
-## 数据与作用域
-
-```text
-<当前工作目录>/
-├── .opencode/skills/todo/
-│   ├── SKILL.md
-│   ├── REFERENCE.md
-│   ├── assets/board.html        # 看板模板（HTML/CSS）
-│   ├── assets/app.js            # 看板脚本（筛选/搜索/标签交互）
-│   └── scripts/todo.py          # CLI 与看板生成，仅用 Python 标准库
-└── .todos/
-    ├── .gitignore               # 内容：* 和 !.gitignore
-    ├── todos.db                 # SQLite 数据库（首次运行自动创建）
-    └── board.html               # 最近一次 view 生成的只读看板
-```
-
-SQLite 表结构（`PRAGMA user_version = 1`）：
+### 项目数据库（`PRAGMA user_version = 2`）
 
 ```sql
+CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
+-- keys: project_id (uuid), name, created_at, revision
+
 CREATE TABLE tasks (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  title TEXT NOT NULL,
+  title TEXT NOT NULL CHECK (length(trim(title)) > 0),
   due_date TEXT NOT NULL,          -- YYYY-MM-DD
-  priority INTEGER NOT NULL,       -- 1 高 / 2 中 / 3 低
-  tags TEXT NOT NULL DEFAULT '',   -- 逗号分隔，不含 #
+  priority INTEGER NOT NULL DEFAULT 2 CHECK (priority IN (1, 2, 3)),
+  tags TEXT NOT NULL DEFAULT '',   -- 逗号分隔，已去 #、去重
   note TEXT NOT NULL DEFAULT '',
-  done INTEGER NOT NULL DEFAULT 0,
-  completed_at TEXT,               -- 本地时间 YYYY-MM-DD HH:MM:SS
+  done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0, 1)),
+  completed_at TEXT,               -- ISO 8601 带偏移；未完成为 NULL
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE INDEX idx_tasks_open_due ON tasks (done, due_date);
+CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 ```
 
-- `.todos/.gitignore` 默认忽略目录内全部文件，避免个人任务被提交；需要版本化时自行调整。
-- 看板每次 `view` 都从数据库重新生成，刷新数据 = 重新运行 `view`；`board.html` 是只读快照，不会写回数据库。
-- 备份：复制 `.todos/todos.db`。重置：确认不再需要后删除 `.todos/todos.db`（不可恢复）。
-- 移动项目目录时 `.todos` 会一起带走；脚本按运行时的工作目录定位数据。
+- 保持 `journal_mode=DELETE`，不开 WAL；常态就是一个 `.db` 文件，可直接复制/移动。复制或移动后项目身份由库内 `project_id` 保持；同一 ID 登记到第二个路径会被拒绝。
+- 连接设置 `busy_timeout=5000`，写事务短小；`DB_BUSY` 返回错误不静默重试。
+- 不兼容 v1 待办库。旧库不通过程序打开；迁移只作为一次性运维操作完成。
 
-## 看板定制
+### 登记表（`<数据根>/registry.json`）
 
-- 模板：`.opencode/skills/todo/assets/board.html`；脚本：`.opencode/skills/todo/assets/app.js`。`todo.py` 生成 HTML 时把 JS 内联到 `__TODO_APP_JS__`，把 JSON 数据替换到 `__TODO_DATA_JSON__`，产物仍是单文件、无外部请求。
-- 改视觉改 `board.html`，改交互改 `app.js`；改完重新 `view`。
-- 配色在模板 `:root`：`--paper`、`--surface`、`--ink`、`--blue`、`--orange`、`--yellow`、`--green`。
-- 数据字段：`today`、`weekday`、`date_label`、`day_number`、`month_cn`、`year`、`overdue`、`today_tasks`、`completed_today`、`upcoming_groups`、`stats`、`generated_at`。
-- 看板功能：今日进度条（已完成 / 逾期 / 今日待办）、全部/待办/已完成筛选、标题/标签/备注搜索、点标签筛选、接下来（全部未来任务）分组；无外部字体、无 CDN、无网络请求。
-- 看板只读：没有添加、勾选、编辑、删除等写操作；所有修改通过 CLI 完成。
-- 所有任务内容都经 HTML 转义后渲染，标题/标签/备注里的 `<script>` 不会执行。
+```json
+{
+  "version": 1,
+  "activeProjectId": "uuid 或 null",
+  "projects": [{"id":"uuid","name":"显示名缓存","path":"绝对路径","lastOpenedAt":"ISO 8601"}],
+  "openProjectIds": ["uuid"]
+}
+```
 
-## 排障
+- 仅桌面端写入；名称以数据库 `meta.name` 为准，登记表里的 `name` 只用于文件丢失时展示。
+- `openProjectIds` 在每次窗口绑定/解绑/聚焦时同步，供 CLI `projects.isOpen` 使用；应用下次启动会按实际窗口重写。
+- 原子写入：同目录临时文件 → `sync_all` → 原子替换。文件损坏报 `REGISTRY_CORRUPT` 并保留原文件，不自动重置。
+- `settings.json` 仅保存 `trayNoticeSeen`。
+
+## 7. 排障
 
 | 现象 | 处理 |
 | --- | --- |
-| 终端中文乱码 | 脚本在管道/重定向时输出 UTF-8；在旧版 cmd 交互运行时用 `chcp 65001` 或改用 Windows Terminal |
-| `python` 不是命令 | 用 `py -3` 或 `python3` 替代 |
-| 看板打开是旧数据 | 重新运行 `view`；`board.html` 是生成时快照 |
-| `view` 没弹出浏览器 | 用 `--no-open` 拿路径，手动用浏览器打开或用浏览器工具打开 |
-| 数据库被锁 | 等另一个命令结束；脚本设置了 5 秒 busy timeout |
-| 想看某条备注 | `show ID`；看板默认展示备注全文，`today` 不展示备注以省 token |
-| 想找已完成的历史 | `list --done`（可加 `-q`、`--tag`、`--limit 0`） |
+| `bin/todo.exe` 不存在 | 在根目录执行 `pnpm build`；需要 Rust 1.94+、Node 20+、pnpm 10 |
+| `view` 报 `VIEW_FAILED` | 确认 `bin/todo-desktop.exe` 与 `todo.exe` 同目录，或设置 `TODO_DESKTOP_EXE` |
+| 命令报 `USAGE` | 选择器必须写在子命令前，且只能给一个；用 `todo projects` 查名称 |
+| 桌面窗口不刷新 CLI 修改 | 后端约 1.2 秒内监听到 `revision` 变化；窗口重新聚焦也会刷新。超过数秒未更新时重开窗口并保留日志 |
+| 关闭窗口后找不到应用 | 应用留在托盘；左键托盘图标恢复最近窗口，右键“退出今日待办”才真正退出 |
+| 托盘显示“尚未选择项目/没有打开的项目” | 关掉最后一扇窗后应用仍在托盘，数字与快速添加不可用是预期行为；左键打开项目列表 |
+| 项目文件丢失 | 在恢复窗口或“管理项目”里重新定位；文件回到原路径会自动恢复 |
+| 无法打开某个 `.db` | 仅支持当前 schema v2 的待办库；旧版、非待办库、损坏或更新版本的库都拒绝，不会自动转换 |
+| 中文项目名/路径 | 用 shell 原生引号传参；JSON 输出始终为 UTF-8 |
+| 想换数据位置 | 设置 `TODO_HOME` 会让桌面端与 CLI 同时换根目录；日常迁移直接复制整个 `TodoToday` 目录后改登记路径 |
+
+## 8. 验证口径
+
+```bash
+pnpm verify
+```
+
+按顺序执行：`cargo fmt --check` → `cargo clippy --workspace --all-targets -D warnings` → `cargo test --workspace` → 前端 Vitest → 前端类型检查与 Vite 构建。`pnpm build` 单独产出可执行文件。
