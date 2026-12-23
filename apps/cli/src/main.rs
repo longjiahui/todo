@@ -2,7 +2,9 @@ use clap::{error::ErrorKind, Parser, Subcommand};
 use serde::Serialize;
 use std::io::Write;
 use std::path::PathBuf;
-use std::process::{Command as ProcessCommand, ExitCode};
+use std::process::ExitCode;
+#[cfg(not(windows))]
+use std::process::{Command as ProcessCommand, Stdio};
 use todo_core::*;
 
 type Result<T> = std::result::Result<T, TodoError>;
@@ -183,6 +185,54 @@ fn desktop_exe() -> Result<PathBuf> {
     Ok(dir.join(name))
 }
 
+#[cfg(windows)]
+fn spawn_desktop(exe: &std::path::Path, project_id: &str) -> Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::UI::Shell::ShellExecuteW;
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+    fn wide(s: &std::ffi::OsStr) -> Vec<u16> {
+        s.encode_wide().chain(std::iter::once(0)).collect()
+    }
+    let verb = wide(std::ffi::OsStr::new("open"));
+    let file = wide(exe.as_os_str());
+    let params = wide(std::ffi::OsStr::new(&format!(
+        "--open-project-id {project_id}"
+    )));
+    // ShellExecute does not inherit the caller's stdout/stderr pipe, so `todo view | ...`
+    // returns immediately instead of waiting for the GUI process to exit.
+    let rc = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            params.as_ptr(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    if (rc as isize) > 32 {
+        Ok(())
+    } else {
+        Err(TodoError::new(
+            "VIEW_FAILED",
+            format!("无法启动桌面端（ShellExecute 返回 {}）", rc as isize),
+        ))
+    }
+}
+
+#[cfg(not(windows))]
+fn spawn_desktop(exe: &std::path::Path, project_id: &str) -> Result<()> {
+    ProcessCommand::new(exe)
+        .arg("--open-project-id")
+        .arg(project_id)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| TodoError::new("VIEW_FAILED", format!("无法启动桌面端：{e}")))
+}
+
 fn launch_view(cli: &Cli) -> Result<ViewData> {
     let root = app_root();
     let (db_path, mut pref) = resolve_context(cli)?;
@@ -191,9 +241,11 @@ fn launch_view(cli: &Cli) -> Result<ViewData> {
         reg.projects.iter().any(|p| p.id == pref.id)
     };
     let _ = registered_before;
-    let was_open = load_registry(&root)
-        .map(|r| r.open_project_ids.iter().any(|x| x == &pref.id))
-        .unwrap_or(false);
+    let app_running = desktop_is_running(&root);
+    let was_open = app_running
+        && load_registry(&root)
+            .map(|r| r.open_project_ids.iter().any(|x| x == &pref.id))
+            .unwrap_or(false);
     let exe = desktop_exe()?;
     if !exe.exists() {
         return Err(TodoError::with_details(
@@ -206,11 +258,7 @@ fn launch_view(cli: &Cli) -> Result<ViewData> {
         pref.path = path.to_string();
     }
     let _ = db_path;
-    ProcessCommand::new(&exe)
-        .arg("--open-project-id")
-        .arg(&pref.id)
-        .spawn()
-        .map_err(|e| TodoError::new("VIEW_FAILED", format!("无法启动桌面端：{e}")))?;
+    spawn_desktop(&exe, &pref.id)?;
     Ok(ViewData {
         outcome: if was_open { "focused" } else { "opened" },
         project: pref,

@@ -20,3 +20,4 @@ uuid = { version = "1", features = ["v4", "serde"] }
 dirs = "6"
 tempfile = "3"
 trash = "5"
+fs2 = "0.4"

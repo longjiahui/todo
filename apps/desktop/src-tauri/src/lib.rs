@@ -25,13 +25,23 @@ struct Inner {
 pub struct AppState {
     inner: Mutex<Inner>,
     root: PathBuf,
+    _desktop_lock: Option<std::fs::File>,
 }
 
 impl AppState {
     fn new() -> Self {
+        let root = app_root();
+        let lock = match acquire_desktop_lock(&root) {
+            Ok(f) => Some(f),
+            Err(e) => {
+                log_err("acquire desktop lock", e);
+                None
+            }
+        };
         Self {
             inner: Mutex::new(Inner::default()),
-            root: app_root(),
+            root,
+            _desktop_lock: lock,
         }
     }
 }
@@ -349,6 +359,13 @@ fn show_recent_window(app: &AppHandle) {
     }
 }
 
+fn clear_open_state(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if let Err(e) = set_open_project_ids(&state.root, &[]) {
+        log_err("clear open projects", e);
+    }
+}
+
 fn begin_quit(app: &AppHandle) {
     let state = app.state::<AppState>();
     let (dirty_label, dirty_count, active) = {
@@ -375,6 +392,7 @@ fn begin_quit(app: &AppHandle) {
         );
     } else {
         let _ = active;
+        clear_open_state(app);
         app.exit(0);
     }
 }
@@ -922,6 +940,7 @@ async fn finalize_close(app: AppHandle, window: WebviewWindow) {
 
 #[tauri::command]
 async fn perform_quit(app: AppHandle) {
+    clear_open_state(&app);
     app.exit(0);
 }
 

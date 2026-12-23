@@ -185,6 +185,8 @@ CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 - `openProjectIds` 在每次窗口绑定/解绑/聚焦时同步，供 CLI `projects.isOpen` 使用；应用下次启动会按实际窗口重写。
 - 原子写入：同目录临时文件 → `sync_all` → 原子替换。文件损坏报 `REGISTRY_CORRUPT` 并保留原文件，不自动重置。
 - `settings.json` 仅保存 `trayNoticeSeen`。
+- `desktop.lock` 由桌面端进程独占持有（退出或崩溃时由系统自动释放）；`view` 先试锁判断桌面端是否真的在运行，再结合 `openProjectIds` 决定返回 `opened` 还是 `focused`，因此不会把崩溃后残留的登记误报为已聚焦。
+- Windows 上 `view` 通过 `ShellExecuteW` 拉起桌面端，不继承调用方的 stdio 管道，`todo view | ...` 会立即返回。
 
 ## 7. 排障
 

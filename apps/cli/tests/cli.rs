@@ -285,7 +285,12 @@ fn db_selector_reads_without_registering_but_view_registers() {
     let projects = data["projects"].as_array().unwrap();
     assert_eq!(projects.len(), 1);
     let id = projects[0]["id"].as_str().unwrap().to_string();
-    set_open_project_ids(&other_home, &[id]).unwrap();
+    // Stale open ids without a running desktop must not report "focused".
+    set_open_project_ids(&other_home, std::slice::from_ref(&id)).unwrap();
+    let data = ok_json(run(&other_home, &["--db", &other_s, "view"]));
+    assert_eq!(data["outcome"], "opened");
+    // With the desktop lock held, an already-open project reports "focused".
+    let _lock = todo_core::acquire_desktop_lock(&other_home).unwrap();
     let data = ok_json(run(&other_home, &["--db", &other_s, "view"]));
     assert_eq!(data["outcome"], "focused");
 }

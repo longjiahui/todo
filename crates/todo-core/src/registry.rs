@@ -5,6 +5,7 @@ use crate::db::{
 };
 use crate::error::{Result, TodoError};
 use crate::model::ProjectRef;
+use fs2::FileExt;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::Write;
@@ -71,6 +72,43 @@ pub fn registry_path(root: &Path) -> PathBuf {
 
 pub fn settings_path(root: &Path) -> PathBuf {
     root.join("settings.json")
+}
+
+fn desktop_lock_path(root: &Path) -> PathBuf {
+    root.join("desktop.lock")
+}
+
+/// Held for the lifetime of the desktop process. The OS releases it on exit or crash.
+pub fn acquire_desktop_lock(root: &Path) -> Result<fs::File> {
+    ensure_root(root)?;
+    let file = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(desktop_lock_path(root))
+        .map_err(|e| TodoError::new("FILE_IO", format!("无法创建桌面端锁文件：{e}")))?;
+    FileExt::try_lock_exclusive(&file).map_err(|_| TodoError::new("FILE_IO", "桌面端已在运行"))?;
+    Ok(file)
+}
+
+pub fn desktop_is_running(root: &Path) -> bool {
+    let Ok(file) = fs::OpenOptions::new()
+        .create(true)
+        .read(true)
+        .write(true)
+        .truncate(false)
+        .open(desktop_lock_path(root))
+    else {
+        return false;
+    };
+    match FileExt::try_lock_exclusive(&file) {
+        Ok(()) => {
+            let _ = FileExt::unlock(&file);
+            false
+        }
+        Err(_) => true,
+    }
 }
 
 fn ensure_root(root: &Path) -> Result<()> {
