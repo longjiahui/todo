@@ -33,6 +33,7 @@ const props = withDefaults(
 const { resolve } = useDialogContext<{ changed: boolean }>();
 defineExpose<DialogExposed<{ changed: boolean }>>(createDialogExpose<{ changed: boolean }>());
 
+const projects = ref<ProjectRecord[]>(props.projects.map((p) => ({ ...p })));
 const showCreate = ref(false);
 const newName = ref("");
 const creating = ref(false);
@@ -159,7 +160,9 @@ async function saveRename(p: ProjectRecord) {
   }
   renameBusy.value = true;
   try {
-    await api.renameProject(p.id, name);
+    const updated = await api.renameProject(p.id, name);
+    const item = projects.value.find((x) => x.id === p.id);
+    if (item) item.name = updated.name;
     renameId.value = null;
     changed.value = true;
   } catch (e) {
@@ -188,7 +191,12 @@ async function relocate(p: ProjectRecord) {
       filters: [{ name: "Todo 数据库", extensions: ["db"] }],
     });
     if (!picked || Array.isArray(picked)) return;
-    await api.relocateProject(p.id, picked);
+    const updated = await api.relocateProject(p.id, picked);
+    const item = projects.value.find((x) => x.id === p.id);
+    if (item) {
+      item.path = updated.path;
+      item.exists = updated.exists;
+    }
     changed.value = true;
   } catch (e) {
     managerError.value = toTodoError(e).message;
@@ -227,6 +235,7 @@ async function askConfirm(kind: "unregister" | "trash", project: ProjectRecord) 
   try {
     if (isTrash) await api.trashProject(project.id, project.name);
     else await api.unregisterProject(project.id);
+    projects.value = projects.value.filter((item) => item.id !== project.id);
     changed.value = true;
     if (isTrash && project.id === props.currentProjectId) {
       finish();
@@ -320,15 +329,15 @@ function trashDisabled(p: ProjectRecord): boolean {
             <Button type="button" variant="outline" size="sm" class="h-9" @click="openExisting">
               <FolderOpen class="size-4" aria-hidden="true" /> 打开 .db…（新窗口）
             </Button>
-            <span class="ml-auto text-xs text-muted-foreground">{{ props.projects.length }} 个登记项目</span>
+            <span class="ml-auto text-xs text-muted-foreground">{{ projects.length }} 个登记项目</span>
           </div>
 
-          <div v-if="!props.projects.length" class="rounded-xl border border-dashed border-border px-4 py-8 text-center text-[13.5px] text-muted-foreground">
+          <div v-if="!projects.length" class="rounded-xl border border-dashed border-border px-4 py-8 text-center text-[13.5px] text-muted-foreground">
             还没有项目。新建一个，或打开已有的 .db 文件。
           </div>
 
           <ul v-else class="divide-y divide-border/60">
-            <li v-for="p in props.projects" :key="p.id" class="flex flex-col gap-2 py-3.5 first:pt-0 md:flex-row md:items-start md:justify-between md:gap-4">
+            <li v-for="p in projects" :key="p.id" class="flex flex-col gap-2 py-3.5 first:pt-0 md:flex-row md:items-start md:justify-between md:gap-4">
               <div class="min-w-0 flex-1">
                 <div v-if="renameId === p.id" class="flex items-center gap-1.5">
                   <Input

@@ -1,98 +1,103 @@
 # 今日待办（TodoToday）
 
-一个本地优先、一项目一 `.db` 的待办工具：Tauri 桌面端负责看板、多窗口、托盘与项目管理，Rust CLI 提供全 JSON 的终端接口。两者共用 `todo-core`，没有第二套数据规则。
+一个本地优先的待办工具：每个项目是一个独立的 `.db` 文件，桌面端提供今日看板、多窗口、托盘与项目管理，命令行提供全 JSON 接口，方便脚本或助手调用。数据全部保存在本机，不需要账号或网络。
 
-技能在 `skill/`，构建后自带 CLI 与桌面端（`skill/bin/`），并随 GitHub Release 技能包分发（不在本仓库内作为 OpenCode 技能被发现）。桌面端另有 NSIS 安装包。完整 CLI 协议、数据模型与排障见 [skill/REFERENCE.md](skill/REFERENCE.md)。
+## 界面预览
 
-## 目录
+![今日看板](assets/screenshots/main.png)
 
-```text
-todo/                            # 本仓库根目录
-├── skill/                      # 自包含技能：SKILL.md / REFERENCE.md / INSTALL.md / scripts/todo.sh / bin/（构建产物）
-├── Cargo.toml                  # Rust workspace
-├── crates/todo-core/           # SQLite、校验、看板查询、项目登记
-├── apps/cli/                   # todo.exe：全 JSON CLI
-├── apps/desktop/
-│   ├── src/                    # Vue 3 + TypeScript + Tailwind CSS v4 + shadcn-vue 界面
-│   └── src-tauri/              # Tauri 多窗口、托盘、命令
-├── scripts/                    # build.mjs / release.mjs / verify.mjs / skill-check.mjs / skill.test.mjs
-├── assets/icon.svg             # 品牌图标源
-├── skill/bin/                  # 构建产物：技能自带的 todo.exe、todo-desktop.exe（不提交）
-└── dist-release/               # pnpm build / release 产物：安装包、技能 zip 与 SHA256SUMS.txt（不提交）
-```
+![项目管理](assets/screenshots/projects.png)
 
-## 环境
+## 功能
 
-- Rust 1.94+（Tauri 2.13 与 dialog 插件要求；开发机使用 stable 1.100）
-- Node.js 20+、pnpm 10
-- Windows 10/11 自带 WebView2；当前只构建并验证 Windows x64（技能包 + NSIS 安装包）
-- 所有系统相关能力经 Tauri、`trash`、`dirs` 等跨平台接口实现，不写 Windows 专属业务分支，为后续 macOS/Linux 留接缝
+### 今日看板
 
-## 开发与构建
+- 按「逾期」「今日到期」「今日已完成」分区展示任务，显示今日进度与统计。
+- 任务支持标题、到期日、优先级（P1 / P2 / P3）、标签和备注。
+- 支持搜索、按标签筛选、查看已完成历史并分页加载。
+- 支持新建、编辑、完成 / 撤销完成、改期和删除任务；删除不可恢复。
+
+### 多项目与文件
+
+- 一个项目就是一个 `.db` 文件，默认保存在应用数据目录的 `TodoProjects` 文件夹，新建时也可以选择任意位置。
+- 项目内保存任务、项目 ID、显示名称与修订号；重命名只改显示名称，不重命名文件。
+- 支持新建项目、打开已有 `.db`、重命名、重新定位、移除登记和移入系统回收站。重命名保存后，项目列表与窗口标题立即更新。
+- 也可以在 git 仓库中使用仓库本地库 `.todo/todo.db`，随仓库走；是否提交进 git 由仓库自己决定。
+
+### 多窗口
+
+- 一个窗口同一时刻只绑定一个项目；一个项目至多打开一个窗口。
+- 在当前窗口切换到未打开的项目会改绑当前窗口；切换到已在另一窗口打开的项目只会聚焦那个窗口。
+- 新建、打开 `.db`、命令行 `view`、托盘最近项目都会打开或聚焦项目自己的窗口；没有窗口时会优先复用空状态窗口。
+- 关闭窗口即销毁；关闭最后一扇窗口后应用留在托盘。退出只通过托盘菜单的「退出今日待办」。
+
+### 托盘
+
+- 托盘图标跟随当前活动项目；菜单顶部显示活动项目今日数量：`今天：未完成 N（今日到期 X · 逾期 Y）· 已完成 Z`。
+- 左键点击托盘图标：有打开窗口时聚焦活动窗口；所有窗口都关闭后，重新打开最后关闭窗口的项目；如果最后关闭的是空状态窗口或项目文件已丢失，则打开空状态窗口。
+- 快速添加会唤起活动项目窗口并聚焦添加栏。
+- 最近项目最多显示 5 个，区分当前、已打开和文件丢失状态。
+- 不做数字角标、独立快速添加小窗、跨项目合计或系统通知。
+
+### 命令行与技能
+
+- `todo.exe` 提供全 JSON 的终端接口：`init`、`projects`、`today`、`add`、`edit`、`done`、`undo`、`reschedule`、`delete`、`list`、`view`。
+- 仓库本地库：在仓库任意子目录执行 `init` 会在最近的 git 仓库根创建 `.todo/todo.db`；之后不带选择器执行命令时自动使用最近的 `.todo/todo.db`，遇到 `.git` 边界停止。
+- 也可以使用已登记项目（`--project <名称或ID>`）或任意 `.db` 文件（`--db <路径>`）。
+- `view` 会打开或聚焦对应项目的桌面窗口；未登记的合法本地库会先自动登记。
+- 技能包自带 CLI 与桌面端，通过 `sh <技能目录>/scripts/todo.sh <命令>` 调用，不需要 Node，也不依赖 PATH。
+- 完整命令参数、返回结构和错误码见 [skill/REFERENCE.md](skill/REFERENCE.md)。
+
+## 安装
+
+### 桌面端
+
+运行 Windows x64 安装包 `TodoToday_<版本>_x64-setup.exe`，按提示完成安装（当前用户安装）。安装后从开始菜单启动即可，启动时不显示控制台窗口。
+
+Windows 10/11 自带的 WebView2 即可运行。
+
+### 技能
+
+1. 解压 `todo-v<版本>-windows-x64.zip`，得到 `todo/` 目录。
+2. 把整个 `todo/` 目录放入技能目录，目录名保持 `todo`。
+3. 技能内已包含 `bin/todo.exe` 与 `bin/todo-desktop.exe`，不需要额外安装 Node 或配置 PATH。Windows 上 launcher 需要 POSIX sh，可使用 Git Bash。
+4. 需要桌面看板时，运行桌面端安装包，或直接运行技能内的 `bin/todo-desktop.exe`。
+
+更详细的安装说明见 [skill/INSTALL.md](skill/INSTALL.md)。
+
+## 使用
+
+### 桌面端
+
+- 没有项目时进入空状态，可以新建项目或打开已有 `.db`。
+- 已有登记项目时，冷启动会恢复上次活动项目窗口，不恢复多窗口会话。
+- 在标题栏切换项目、打开项目管理，或使用托盘菜单操作。
+
+### 命令行
+
+以下示例中的 `T` 代表 `sh <技能目录>/scripts/todo.sh`，也可以直接运行技能内的 `bin/todo.exe`：
 
 ```bash
-cd todo
-pnpm install
-pnpm dev                 # 启动 Vite + Tauri 开发窗口
-pnpm verify              # 格式、Clippy、Rust 测试、技能检查、launcher 测试、前端测试、类型检查与前端构建
-pnpm build               # 产出 skill/bin/ 下的 CLI 与桌面端，以及 dist-release/TodoToday_<版本>_x64-setup.exe
-pnpm release             # 校验版本、构建并产出 dist-release/ 下的技能 zip、安装包与 SHA256SUMS.txt
-pnpm build:web           # 只构建前端
+T init --name "我的项目"
+T add "写周报" --due tomorrow --priority 1 --tag 工作 --note "周五前同步团队"
+T today
+T list --state open --query 周报
+T done 1
+T view
+
+T projects
+T --project "我的待办" add "预约复诊" --due +3
+T --db "D:/待办/学习 2026.db" view
 ```
-
-`pnpm release` 先运行 `scripts/build.mjs`；复用已有 `skill/bin/` 与安装包可用 `node scripts/release.mjs --skip-build`。版本基准是根 `package.json` 的 `version`，脚本会校验 `Cargo.toml`、`apps/desktop/package.json`、`apps/desktop/src-tauri/tauri.conf.json` 与之一致；不一致直接失败。
-
-首次使用 Tauri 依赖时无需全局安装 `cargo tauri`，仓库内 `@tauri-apps/cli` 已处理。
-
-## 运行
-
-以下命令在仓库根目录执行：
-
-- 桌面端：运行安装包安装后从开始菜单启动，或直接运行 `skill/bin/todo-desktop.exe`；不显示控制台窗口。没有项目时进入空状态，新建或打开 `.db`；已有登记项目时恢复上次活动项目窗口。
-- 终端：`skill/bin/todo.exe --help`，或 `skill/bin/todo.exe projects`。
-- 仓库本地库：`skill/bin/todo.exe init [--name "<名称>"]` 在最近的 git 仓库根创建 `.todo/todo.db`（找不到 `.git` 用当前目录；已存在报 `PROJECT_PATH_EXISTS` 不覆盖；不登记、不改 `.gitignore`；是否提交进 git 由仓库自己决定）。之后不带选择器执行命令时，CLI 从当前目录向上查找最近的 `.todo/todo.db`，遇到 `.git` 边界停止；显式 `--project` / `--db` 仍可覆盖。
-- 经技能 launcher：`sh skill/scripts/todo.sh <命令>`（发布包内为 `sh todo/scripts/todo.sh <命令>`）。技能自带 CLI，不需要 Node；launcher 只用 `TODO_BIN`（若设置）或技能目录内的 `bin/todo.exe`，不依赖 PATH 或上级目录，并透传 stdio 与退出码。
-- 从终端唤起桌面端：`skill/bin/todo.exe view`（仓库本地库）、`skill/bin/todo.exe --project "我的待办" view` 或 `skill/bin/todo.exe --db "D:/待办/学习.db" view`。`view` 会在项目窗口已存在时聚焦它，否则复用空状态窗或新开窗；未登记的合法本地库或 `--db` 会先自动登记，普通命令不登记。
-
-## 发布
-
-- `pnpm build` 产出 `dist-release/TodoToday_<版本>_x64-setup.exe`（NSIS 桌面端安装包，当前用户安装）。
-- `pnpm release` 产出 `dist-release/todo-v<版本>-windows-x64.zip`、桌面端安装包与 `dist-release/SHA256SUMS.txt`。
-- zip 顶层目录必须是 `todo/`（技能 ID 取目录名），内含 `SKILL.md`、`REFERENCE.md`、`INSTALL.md`、`scripts/todo.sh`、`bin/todo.exe`、`bin/todo-desktop.exe`；技能自带 CLI 与桌面端，解压到技能目录即可使用，另有 [skill/INSTALL.md](skill/INSTALL.md) 说明。
-- 把技能 zip、安装包与 `SHA256SUMS.txt` 作为 GitHub Release 资产上传；仓库暂不含 GitHub Actions 自动发布。
 
 ## 数据位置
 
-- 应用数据根目录：`dirs::data_dir()/TodoToday`（Windows 为 `%APPDATA%\TodoToday`）。
-- 默认项目目录：`<数据根>/TodoProjects/`，新建项目时可在系统保存对话框中改为任意位置。
-- 登记表：`<数据根>/registry.json`，由桌面端与 CLI `view` 写入。
-- 仓库本地库：`<仓库根>/.todo/todo.db`，与普通项目库格式相同（schema v2）；`init` 创建，不自动登记。
-- 界面主题（跟随系统 / 浅色 / 深色，默认跟随系统）只存在 WebView 的 `localStorage["todotoday.theme"]`，不写入数据目录；同源窗口通过 `storage` 事件与 Tauri 前端事件 `theme-changed` 保持同步。
-- 一个项目就是一个 `.db` 文件，库内保存任务、项目 ID、显示名与 `revision`；重命名只改显示名，不碰文件名。
-- `TODO_HOME` 环境变量可覆盖数据根目录（测试隔离用），`TODO_DESKTOP_EXE` 可覆盖 `view` 查找桌面端的位置，`TODO_BIN` 可覆盖技能 launcher 使用的 CLI 路径。
-
-## 多窗口规则
-
-- 一个窗口同一时刻只绑定一个项目；一个项目至多一个窗口。
-- 在当前窗口切换未打开的项目 = 改绑当前窗；切到另一窗口已打开的项目 = 只聚焦那扇窗，当前窗不变。
-- 新建、打开 `.db`、`view`、托盘最近项目 = 打开或聚焦项目自己的窗口；零窗口时优先复用唯一的空状态窗。
-- 关闭窗口即销毁；关掉最后一扇窗口后应用留在托盘，不再询问或提示；退出只在托盘菜单（“退出今日待办”）。
-- 冷启动只恢复上次活动项目窗口，不恢复多窗口会话。
-
-## 托盘
-
-一个托盘图标跟随“活动项目”：当前聚焦窗口的项目；应用不在前台时为最后聚焦过的项目窗口；零窗口时无活动项目。
-
-- 菜单头显示活动项目今日数量：`今天：未完成 N（今日到期 X · 逾期 Y）· 已完成 Z`。
-- 快速添加唤起活动项目窗口并聚焦添加栏；最近项目最多 5 个，区分当前/已打开/文件丢失。
-- 不做数字角标、独立快速添加小窗、跨项目合计或系统通知。
-
-## 测试
-
-- `crates/todo-core/tests/core.rs`：建库、CRUD、幂等、校验、列表与日期筛选、游标绑定、历史分页、项目登记与身份校验。
-- `apps/cli/tests/cli.rs`：全 JSON 协议、选择器、退出码、`--db` 不登记、`projects` 例外、`init`、`.todo/todo.db` 自动发现与 `.git` 边界、`view` 登记与失败路径。
-- `scripts/skill-check.mjs` / `scripts/skill.test.mjs`：技能 frontmatter、相对链接、launcher 语法与查找优先级、CLI 子命令与技能文档双向一致、仓库路径残留检查。
-- `apps/desktop/src/**/*.test.ts`：前端错误映射与交互单元测试；多窗口/托盘依赖真实 Tauri 窗口，通过 `pnpm dev` 或 `skill/bin/todo-desktop.exe` / 安装包人工冒烟。
+- 应用数据根目录：Windows 为 `%APPDATA%\TodoToday`。
+- 默认项目目录：`<数据根>\TodoProjects\`。
+- 登记表：`<数据根>\registry.json`。
+- 仓库本地库：`<仓库根>\.todo\todo.db`。
+- 界面主题（跟随系统 / 浅色 / 深色，默认跟随系统）只保存在本机界面设置中，不写入数据目录。
+- 一个项目对应一个 `.db` 文件；重命名只改显示名称，不改文件名。
 
 ## 边界
 
