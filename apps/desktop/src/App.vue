@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { Loader2 } from "@lucide/vue";
+import { Scroll } from "@anfo/scroll-vue";
 import { dialogs } from "virtual:dialogs";
 import { api, toTodoError } from "@/api";
 import type { BoardView, StatusFilter, Task, TodoErrorShape, WindowContext } from "@/types";
@@ -15,8 +16,8 @@ import AppFooter from "@/components/AppFooter.vue";
 import BoardFallback from "@/components/BoardFallback.vue";
 import TitleBar from "@/components/TitleBar.vue";
 import AppHeader from "@/components/AppHeader.vue";
+import ProgressStrip from "@/components/ProgressStrip.vue";
 import BoardToolbar from "@/components/BoardToolbar.vue";
-import TaskComposer from "@/components/TaskComposer.vue";
 import TaskBoard from "@/components/TaskBoard.vue";
 import BoardEmptyState from "@/components/BoardEmptyState.vue";
 import UpcomingCard from "@/components/UpcomingCard.vue";
@@ -35,7 +36,6 @@ const loadingBoard = ref(false);
 const loadError = ref<TodoErrorShape | null>(null);
 const savedAt = ref("");
 const toolbarRef = ref<InstanceType<typeof BoardToolbar> | null>(null);
-const composerRef = ref<InstanceType<typeof TaskComposer> | null>(null);
 const busyIds = reactive(new Set<number>());
 const dialogCount = ref(0);
 const quitPromptOpen = ref(false);
@@ -216,12 +216,23 @@ function searchInHistory() {
   void loadBoard(true);
 }
 function loadMoreOlder() {
-  if (!nextCursor.value || loadingBoard.value) return;
-  void loadBoard(false);
+  if (nextCursor.value && !loadingBoard.value) void loadBoard(false);
 }
-function focusComposer() {
-  if (!projectId.value || !project.value?.exists) return;
-  composerRef.value?.focus();
+async function openCreateTask() {
+  const pid = projectId.value;
+  const baseDate = board.value?.date;
+  if (!pid || !baseDate) return;
+  dialogCount.value++;
+  let res;
+  try {
+    res = await dialogs.TaskCreateDialog({ projectId: pid, baseDate, existingTags: board.value?.allTags ?? [] });
+  } finally {
+    dialogCount.value--;
+  }
+  if (res.type === "resolve" && res.value) {
+    showToast("ok", `已添加「${res.value.title}」`);
+    await loadBoard(true);
+  }
 }
 
 async function switchTo(id: string) {
@@ -265,11 +276,6 @@ async function relocateCurrent() {
   } catch (e) {
     showToast("error", toTodoError(e).message);
   }
-}
-
-async function onComposerCreated(task: Task) {
-  showToast("ok", `已添加「${task.title}」`);
-  await loadBoard(true);
 }
 
 async function toggleTask(task: Task) {
@@ -410,17 +416,14 @@ function onQuitRequested(e: { payload: { dirtyCount?: number } }) {
 }
 
 function onQuickAdd() {
-  if (modalBlockingComposer.value) {
-    showToast("error", "先保存或取消当前弹窗，再快速添加");
-    return;
-  }
-  focusComposer();
+  if (modalBlockingComposer.value) return showToast("error", "先保存或取消当前弹窗，再快速添加");
+  void openCreateTask();
 }
 
 function onGlobalKey(e: KeyboardEvent) {
   if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "n") {
     e.preventDefault();
-    if (!modalBlockingComposer.value) focusComposer();
+    if (!modalBlockingComposer.value) void openCreateTask();
   } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "f") {
     e.preventDefault();
     if (!modalBlockingComposer.value && projectId.value && project.value?.exists) {
@@ -467,7 +470,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-h-full pt-[46px]">
+  <div class="relative flex h-full flex-col overflow-hidden pt-[46px]">
     <TitleBar
       :project="project"
       :projects="ctx?.projects ?? []"
@@ -479,11 +482,12 @@ onBeforeUnmount(() => {
       @close="handleCloseRequest"
     />
 
-    <div v-if="loading && !ctx" class="flex h-full items-center justify-center gap-2 text-sm font-medium text-muted-foreground">
-      <Loader2 class="size-4 animate-spin" aria-hidden="true" /> 正在打开今日待办…
-    </div>
+    <Scroll class="flex min-h-0 flex-1 flex-col [&_.anfo-scroll__track]:z-40">
+      <div v-if="loading && !ctx" class="flex h-full items-center justify-center gap-2 text-sm font-medium text-muted-foreground">
+        <Loader2 class="size-4 animate-spin" aria-hidden="true" /> 正在打开今日待办…
+      </div>
 
-    <template v-else-if="ctx">
+      <template v-else-if="ctx">
       <EmptyProjectView
         v-if="isEmptyWindow"
         :hero="hero"
@@ -500,23 +504,14 @@ onBeforeUnmount(() => {
         @close="handleCloseRequest"
       />
 
-      <div v-else class="mx-auto w-full max-w-[1200px] px-4 pt-5 pb-8">
-        <AppHeader :hero="hero" :stats="board?.stats ?? null" :loading="!board && !loadError" />
+      <div v-else :class="['flex w-full flex-col px-4 pt-3 pb-3', board && 'lg:h-[calc(100vh-86px)]']">
+        <AppHeader :hero="hero" />
 
         <template v-if="board">
-          <TaskComposer
-            ref="composerRef"
-            class="mt-4"
-            :project-id="projectId"
-            :disabled="false"
-            :existing-tags="board.allTags"
-            @created="onComposerCreated"
-          />
-
           <BoardToolbar
             ref="toolbarRef"
             v-model:search-input="searchInput"
-            class="mt-2"
+            class="mt-2 flex-none"
             :status="status"
             :counts="board.counts"
             :active-tag="activeTag"
@@ -527,67 +522,75 @@ onBeforeUnmount(() => {
             @status-change="setStatus"
             @tag-toggle="toggleTag"
             @clear-tag="clearTag"
+            @create="openCreateTask"
           />
 
           <div
             :class="[
-              'mt-1 grid items-start gap-6 transition-opacity',
-              status === 'done' ? 'grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_280px] xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-7',
+              'mt-3 grid min-h-0 flex-1 gap-5 transition-opacity',
+              status === 'done' ? 'grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_300px] lg:items-stretch xl:grid-cols-[minmax(0,1fr)_320px]',
               loadingBoard && 'opacity-60',
             ]"
             :aria-busy="loadingBoard"
           >
-            <main class="min-w-0">
-              <BoardEmptyState
-                v-if="totalShown === 0 && emptyState"
-                :empty="emptyState"
-                :query="searchInput.trim()"
-                @add="focusComposer"
-                @clear-search="clearSearch(true)"
-                @clear-tag="clearTag"
-                @search-history="searchInHistory"
-                @clear-filters="clearAllFilters"
-              />
-              <TaskBoard
-                v-else
-                :board="board"
-                :older-items="olderItems"
-                :next-cursor="nextCursor"
-                :status="status"
-                :busy-ids="busyIds"
-                :loading-board="loadingBoard"
-                @toggle="toggleTask"
-                @edit="openEdit"
-                @delete="askDelete"
-                @reschedule="openReschedule"
-                @tag="toggleTag"
-                @load-more="loadMoreOlder"
-              />
+            <main class="flex min-h-0 min-w-0 flex-col gap-2">
+              <ProgressStrip :stats="board.stats" />
+              <Scroll
+                class="flex max-h-[60vh] min-h-0 flex-col lg:max-h-none lg:flex-1 [&_.anfo-scroll__track]:z-20"
+                viewport-class="pr-2.5 pb-1"
+              >
+                <BoardEmptyState
+                  v-if="totalShown === 0 && emptyState"
+                  :empty="emptyState"
+                  :query="searchInput.trim()"
+                  @add="openCreateTask"
+                  @clear-search="clearSearch(true)"
+                  @clear-tag="clearTag"
+                  @search-history="searchInHistory"
+                  @clear-filters="clearAllFilters"
+                />
+                <TaskBoard
+                  v-else
+                  :board="board"
+                  :older-items="olderItems"
+                  :next-cursor="nextCursor"
+                  :status="status"
+                  :busy-ids="busyIds"
+                  :loading-board="loadingBoard"
+                  @toggle="toggleTask"
+                  @edit="openEdit"
+                  @delete="askDelete"
+                  @reschedule="openReschedule"
+                  @tag="toggleTag"
+                  @load-more="loadMoreOlder"
+                />
+              </Scroll>
             </main>
 
-            <div v-if="status !== 'done'" class="min-w-0">
-              <UpcomingCard
-                :groups="board.upcomingGroups"
-                :count="upcomingCount"
-                :filtered="!!(searchInput.trim() || activeTag)"
-                :base-date="board.date"
-                @edit="openEdit"
-                @reschedule="openReschedule"
-                @tag="toggleTag"
-              />
-            </div>
+            <UpcomingCard
+              v-if="status !== 'done'"
+              :groups="board.upcomingGroups"
+              :count="upcomingCount"
+              :filtered="!!(searchInput.trim() || activeTag)"
+              :base-date="board.date"
+              @edit="openEdit"
+              @reschedule="openReschedule"
+              @tag="toggleTag"
+            />
           </div>
-
-          <AppFooter :saved-at="savedAt" :path="project?.path" />
         </template>
 
         <BoardFallback v-else :error="loadError" @retry="refreshAll(true)" />
       </div>
-    </template>
+      </template>
+    </Scroll>
+
+    <AppFooter v-if="board" :saved-at="savedAt" :path="project?.path" />
 
     <Toaster
       position="bottom-center"
       :theme="resolvedTheme"
+      :offset="{ bottom: 56 }"
       :close-button="true"
       close-button-position="top-right"
       :duration="4200"

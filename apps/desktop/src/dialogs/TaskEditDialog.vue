@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { Trash2, X } from "@lucide/vue";
+import { Scroll } from "@anfo/scroll-vue";
 import { createDialogExpose, useDialogContext, type DialogExposed } from "@anfo/vite-dialogs-plugin/runtime";
 import { api, toTodoError } from "@/api";
 import type { Task, TaskPatch } from "@/types";
@@ -197,7 +198,8 @@ const chipClass = (active: boolean) =>
         </Button>
       </header>
 
-      <div class="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+      <Scroll class="flex min-h-0 flex-1 flex-col" viewport-class="px-6 py-4">
+        <div class="space-y-4">
         <div v-if="error" class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">
           {{ error }}
         </div>
@@ -235,7 +237,8 @@ const chipClass = (active: boolean) =>
           <span class="text-xs font-medium text-muted-foreground">备注</span>
           <Textarea v-model="note" rows="5" class="min-h-24 text-sm" placeholder="补充细节（可选）" />
         </label>
-      </div>
+        </div>
+      </Scroll>
 
       <footer
         v-if="confirmingDiscard"

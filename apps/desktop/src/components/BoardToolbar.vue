@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { Loader2, Search, X } from "@lucide/vue";
+import { Loader2, Plus, Search, X } from "@lucide/vue";
+import { Scroll } from "@anfo/scroll-vue";
 import type { FilterCounts, StatusFilter, TagOption } from "@/types";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
@@ -22,6 +24,7 @@ const emit = defineEmits<{
   (e: "status-change", status: StatusFilter): void;
   (e: "tag-toggle", name: string): void;
   (e: "clear-tag"): void;
+  (e: "create"): void;
 }>();
 
 const searchEl = ref<InstanceType<typeof Input> | null>(null);
@@ -54,13 +57,13 @@ defineExpose({ focusSearch });
 </script>
 
 <template>
-  <div class="sticky top-[46px] z-30 -mx-2 bg-background/90 px-2 py-2 backdrop-blur">
-    <div class="flex flex-wrap items-center justify-between gap-2">
+  <div class="sticky top-0 z-30 -mx-4 bg-background/90 px-4 py-2 backdrop-blur">
+    <div class="flex items-center gap-3">
       <ToggleGroup
         type="single"
         :model-value="status"
         aria-label="筛选任务"
-        class="gap-0 rounded-xl bg-muted p-1"
+        class="shrink-0 gap-0 rounded-xl bg-muted p-1"
         @update:model-value="onStatusChange"
       >
         <ToggleGroupItem
@@ -88,7 +91,46 @@ defineExpose({ focusSearch });
         </ToggleGroupItem>
       </ToggleGroup>
 
-      <div class="relative min-w-[220px] max-w-[340px] flex-1 basis-[240px]">
+      <Scroll v-if="tagOptions.length || activeTag" axis="x" class="min-w-0 flex-1" viewport-class="pb-1.5" aria-label="按标签筛选">
+        <div class="flex items-center gap-1.5 whitespace-nowrap">
+          <span class="mr-0.5 text-xs font-medium text-muted-foreground">标签</span>
+          <button
+            type="button"
+            class="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium transition-colors"
+            :class="cn(!activeTag ? 'bg-primary text-primary-foreground' : 'bg-muted/70 text-muted-foreground hover:bg-accent hover:text-foreground')"
+            :aria-pressed="!activeTag"
+            @click="emit('clear-tag')"
+          >
+            全部
+          </button>
+          <button
+            v-for="tg in tagOptions"
+            :key="tg.name"
+            type="button"
+            class="inline-flex h-8 max-w-[220px] shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors"
+            :class="cn(activeTag === tg.name ? 'bg-primary text-primary-foreground' : 'bg-muted/70 text-muted-foreground hover:bg-accent hover:text-foreground')"
+            :aria-pressed="activeTag === tg.name"
+            :title="`#${tg.name}`"
+            @click="emit('tag-toggle', tg.name)"
+          >
+            <span class="truncate">#{{ tg.name }}</span>
+            <small v-if="tg.openCount" :class="cn('font-mono text-[11px] tabular-nums', activeTag === tg.name ? 'text-primary-foreground/70' : 'text-muted-foreground')">
+              {{ tg.openCount }}
+            </small>
+          </button>
+          <button
+            v-if="activeTag"
+            type="button"
+            class="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            @click="emit('clear-tag')"
+          >
+            <X class="size-3" aria-hidden="true" /> 清除标签
+          </button>
+        </div>
+      </Scroll>
+      <span v-else class="min-w-0 flex-1" />
+
+      <div class="relative w-[200px] shrink-0 xl:w-[240px]">
         <Loader2 v-if="loading" class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden="true" />
         <Search v-else class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input
@@ -112,46 +154,10 @@ defineExpose({ focusSearch });
           <X class="size-3.5" aria-hidden="true" />
         </button>
       </div>
-    </div>
 
-    <div
-      v-if="tagOptions.length || activeTag"
-      class="mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5 whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      aria-label="按标签筛选"
-    >
-      <span class="mr-0.5 text-xs font-medium text-muted-foreground">标签</span>
-      <button
-        type="button"
-        class="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium transition-colors"
-        :class="cn(!activeTag ? 'bg-primary text-primary-foreground' : 'bg-muted/70 text-muted-foreground hover:bg-accent hover:text-foreground')"
-        :aria-pressed="!activeTag"
-        @click="emit('clear-tag')"
-      >
-        全部
-      </button>
-      <button
-        v-for="tg in tagOptions"
-        :key="tg.name"
-        type="button"
-        class="inline-flex h-8 max-w-[220px] shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors"
-        :class="cn(activeTag === tg.name ? 'bg-primary text-primary-foreground' : 'bg-muted/70 text-muted-foreground hover:bg-accent hover:text-foreground')"
-        :aria-pressed="activeTag === tg.name"
-        :title="`#${tg.name}`"
-        @click="emit('tag-toggle', tg.name)"
-      >
-        <span class="truncate">#{{ tg.name }}</span>
-        <small v-if="tg.openCount" :class="cn('font-mono text-[11px] tabular-nums', activeTag === tg.name ? 'text-primary-foreground/70' : 'text-muted-foreground')">
-          {{ tg.openCount }}
-        </small>
-      </button>
-      <button
-        v-if="activeTag"
-        type="button"
-        class="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-        @click="emit('clear-tag')"
-      >
-        <X class="size-3" aria-hidden="true" /> 清除标签
-      </button>
+      <Button type="button" size="sm" class="h-9 shrink-0 gap-1.5 px-3.5" @click="emit('create')">
+        <Plus class="size-4" aria-hidden="true" /> 新增
+      </Button>
     </div>
   </div>
 </template>

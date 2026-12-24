@@ -1,7 +1,7 @@
 use clap::{error::ErrorKind, Parser, Subcommand};
 use serde::Serialize;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 #[cfg(not(windows))]
 use std::process::{Command as ProcessCommand, Stdio};
@@ -13,7 +13,7 @@ type Result<T> = std::result::Result<T, TodoError>;
 #[command(
     name = "todo",
     version,
-    about = "项目级待办：全 JSON 输出，每条命令显式指定项目",
+    about = "项目级待办：全 JSON 输出，默认使用最近的 .todo/todo.db",
     disable_help_subcommand = true
 )]
 struct Cli {
@@ -29,8 +29,13 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum SubCommand {
-    /// 列出已登记项目（唯一不需要选择器的命令）
+    /// 列出已登记项目（不接受选择器）
     Projects,
+    /// 在当前仓库根目录创建 .todo/todo.db（不接受选择器，不登记）
+    Init {
+        #[arg(long, value_name = "名称")]
+        name: Option<String>,
+    },
     /// 当前项目的今日板原始数据
     Today,
     /// 添加一条任务
@@ -122,33 +127,104 @@ fn resolve_context(cli: &Cli) -> Result<(PathBuf, ProjectRef)> {
         return Err(TodoError::new("USAGE", "projects 不接受 --project 或 --db"));
     }
     let root = app_root();
+    let is_view = matches!(cli.command, SubCommand::View);
     match (&cli.project, &cli.db) {
         (Some(_), Some(_)) => Err(TodoError::new("USAGE", "--project 与 --db 只能指定一个")),
-        (None, None) => Err(TodoError::new(
-            "USAGE",
-            "必须指定 --project <名称或ID> 或 --db <路径>；用 todo projects 查看已登记项目",
-        )),
+        (None, None) => {
+            let path = find_local_db().ok_or_else(|| {
+                TodoError::new(
+                    "USAGE",
+                    "当前目录及上级没有 .todo/todo.db；请先运行 todo init，或使用 --project <名称或ID> / --db <路径>；用 todo projects 查看已登记项目",
+                )
+            })?;
+            let pref = resolve_existing_db(&root, &path, is_view)?;
+            Ok((path, pref))
+        }
         (Some(sel), None) => {
             let pref = resolve_project_selector(&root, sel)?;
             Ok((PathBuf::from(&pref.path), pref))
         }
         (None, Some(raw)) => {
             let path = absolute_from_cwd(raw);
-            validate_db(&path)?;
-            let pref = if matches!(cli.command, SubCommand::View) {
-                register_existing(&root, &path).map_err(|e| {
-                    if e.code == "DUPLICATE_PROJECT" {
-                        e
-                    } else {
-                        TodoError::new("VIEW_FAILED", format!("{}：{}", e.code, e.message))
-                    }
-                })?
-            } else {
-                project_ref(&path)?
-            };
+            let pref = resolve_existing_db(&root, &path, is_view)?;
             Ok((path, pref))
         }
     }
+}
+
+fn resolve_existing_db(root: &Path, path: &Path, register: bool) -> Result<ProjectRef> {
+    validate_db(path)?;
+    if register {
+        register_existing(root, path).map_err(|e| {
+            if e.code == "DUPLICATE_PROJECT" {
+                e
+            } else {
+                TodoError::new("VIEW_FAILED", format!("{}：{}", e.code, e.message))
+            }
+        })
+    } else {
+        project_ref(path)
+    }
+}
+
+/// Walk up from cwd looking for `.todo/todo.db`; stop at the first git boundary.
+fn find_local_db() -> Option<PathBuf> {
+    let start = std::env::current_dir().ok()?;
+    let mut dir = start.as_path();
+    loop {
+        let candidate = dir.join(".todo").join("todo.db");
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+        if dir.join(".git").exists() {
+            return None;
+        }
+        dir = dir.parent()?;
+    }
+}
+
+fn find_git_root_from(start: &Path) -> Option<PathBuf> {
+    let mut dir = start;
+    loop {
+        if dir.join(".git").exists() {
+            return Some(dir.to_path_buf());
+        }
+        dir = dir.parent()?;
+    }
+}
+
+fn default_project_name(repo_root: &Path) -> String {
+    let raw = repo_root
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(str::trim)
+        .unwrap_or("");
+    if raw.is_empty() {
+        return "我的待办".to_string();
+    }
+    raw.chars().take(80).collect()
+}
+
+fn init_project(name: Option<&str>) -> Result<serde_json::Value> {
+    let cwd = std::env::current_dir()
+        .map_err(|e| TodoError::new("FILE_IO", format!("无法获取当前目录：{e}")))?;
+    let repo_root = find_git_root_from(&cwd).unwrap_or_else(|| cwd.clone());
+    let db_path = PathBuf::from(clean_path(&repo_root.join(".todo").join("todo.db")));
+    if db_path.exists() {
+        return Err(TodoError::with_details(
+            "PROJECT_PATH_EXISTS",
+            "当前仓库已经初始化：.todo/todo.db 已存在，未覆盖",
+            serde_json::json!({"path": db_path.to_string_lossy()}),
+        ));
+    }
+    let name = match name {
+        Some(raw) => validate_project_name(raw)?,
+        None => validate_project_name(&default_project_name(&repo_root))?,
+    };
+    create_db_file(&db_path, &name)?;
+    let pref = project_ref(&db_path)?;
+    let path = db_path.to_string_lossy().to_string();
+    Ok(serde_json::json!({ "project": pref, "path": path, "created": true }))
 }
 
 impl Cli {
@@ -250,7 +326,7 @@ fn launch_view(cli: &Cli) -> Result<ViewData> {
     if !exe.exists() {
         return Err(TodoError::with_details(
             "VIEW_FAILED",
-            "桌面端尚未构建。请先在 skill 仓库执行 pnpm build，或设置 TODO_DESKTOP_EXE",
+            "找不到桌面端程序。请确认发布包中的 todo-desktop.exe 与 todo.exe 位于同一目录，或设置 TODO_DESKTOP_EXE",
             serde_json::json!({"expected": exe.to_string_lossy()}),
         ));
     }
@@ -269,9 +345,15 @@ fn launch_view(cli: &Cli) -> Result<ViewData> {
 fn run(cli: &Cli) -> Result<serde_json::Value> {
     let root = app_root();
     match &cli.command {
+        SubCommand::Init { name } => {
+            if cli.project.is_some() || cli.db.is_some() {
+                return Err(TodoError::new("USAGE", "init 不接受 --project 或 --db"));
+            }
+            init_project(name.as_deref())
+        }
         SubCommand::Projects => {
             if cli.project.is_some() || cli.db.is_some() {
-                return Err(TodoError::new("USAGE", "projects 是唯一不接受选择器的命令"));
+                return Err(TodoError::new("USAGE", "projects 不接受 --project 或 --db"));
             }
             let rows = list_projects(&root)?
                 .into_iter()

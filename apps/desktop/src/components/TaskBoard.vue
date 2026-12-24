@@ -24,9 +24,9 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-2xl border border-border/70 bg-card text-card-foreground shadow-sm [&>section+section]:border-t [&>section+section]:border-border/60">
+  <div class="space-y-5">
     <BoardSection v-if="props.status !== 'done' && props.board.overdue.length" title="逾期" :count="props.board.overdue.length" tone="overdue">
-      <ul>
+      <ul class="space-y-2">
         <TaskRow
           v-for="t in props.board.overdue"
           :key="t.id"
@@ -34,7 +34,6 @@ const emit = defineEmits<{
           mode="overdue"
           :base-date="props.board.date"
           :busy="props.busyIds.has(t.id)"
-          class="border-t border-border/50 first:border-t-0"
           @toggle="emit('toggle', $event)"
           @edit="emit('edit', $event)"
           @delete="emit('delete', $event)"
@@ -45,7 +44,7 @@ const emit = defineEmits<{
     </BoardSection>
 
     <BoardSection v-if="props.status !== 'done' && props.board.today.length" title="今天" :count="props.board.today.length" tone="today">
-      <ul>
+      <ul class="space-y-2">
         <TaskRow
           v-for="t in props.board.today"
           :key="t.id"
@@ -53,7 +52,6 @@ const emit = defineEmits<{
           mode="today"
           :base-date="props.board.date"
           :busy="props.busyIds.has(t.id)"
-          class="border-t border-border/50 first:border-t-0"
           @toggle="emit('toggle', $event)"
           @edit="emit('edit', $event)"
           @delete="emit('delete', $event)"
@@ -69,7 +67,7 @@ const emit = defineEmits<{
       :count="props.board.completedToday.length"
       tone="done"
     >
-      <ul>
+      <ul class="space-y-2">
         <TaskRow
           v-for="t in props.board.completedToday"
           :key="t.id"
@@ -77,7 +75,6 @@ const emit = defineEmits<{
           mode="done"
           :base-date="props.board.date"
           :busy="props.busyIds.has(t.id)"
-          class="border-t border-border/50 first:border-t-0"
           @toggle="emit('toggle', $event)"
           @edit="emit('edit', $event)"
           @delete="emit('delete', $event)"
@@ -88,7 +85,7 @@ const emit = defineEmits<{
     </BoardSection>
 
     <BoardSection v-if="props.status === 'done'" title="更早完成" :count="props.board.older.total" tone="older">
-      <ul v-if="props.olderItems.length">
+      <ul v-if="props.olderItems.length" class="space-y-2">
         <TaskRow
           v-for="t in props.olderItems"
           :key="t.id"
@@ -96,7 +93,6 @@ const emit = defineEmits<{
           mode="history"
           :base-date="props.board.date"
           :busy="props.busyIds.has(t.id)"
-          class="border-t border-border/50 first:border-t-0"
           @toggle="emit('toggle', $event)"
           @edit="emit('edit', $event)"
           @delete="emit('delete', $event)"
@@ -104,8 +100,8 @@ const emit = defineEmits<{
           @tag="emit('tag', $event)"
         />
       </ul>
-      <p v-else class="px-4 pt-1 pb-5 text-[13.5px] text-muted-foreground">没有更早完成的任务。</p>
-      <div v-if="props.nextCursor" class="flex justify-center px-4 pt-1 pb-4">
+      <p v-else class="px-1 py-4 text-[13.5px] text-muted-foreground">没有更早完成的任务。</p>
+      <div v-if="props.nextCursor" class="flex justify-center px-4 pt-3 pb-1">
         <Button variant="outline" size="sm" :disabled="props.loadingBoard" @click="emit('load-more')">
           {{ props.loadingBoard ? "加载中…" : `显示更多（还有 ${Math.max(0, props.board.older.total - props.olderItems.length)} 条）` }}
         </Button>

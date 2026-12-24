@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref } from "vue";
 import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2, X } from "@lucide/vue";
+import { Scroll } from "@anfo/scroll-vue";
 import { createDialogExpose, useDialogContext, type DialogExposed } from "@anfo/vite-dialogs-plugin/runtime";
 import { dialogs } from "virtual:dialogs";
 import { api, toTodoError } from "@/api";
@@ -264,7 +265,7 @@ function trashDisabled(p: ProjectRecord): boolean {
         </Button>
       </header>
 
-      <div class="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+      <Scroll class="flex min-h-0 flex-1 flex-col" viewport-class="px-6 py-4">
         <div v-if="error" class="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">{{ error }}</div>
         <div v-if="managerError" class="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">{{ managerError }}</div>
 
@@ -394,7 +395,7 @@ function trashDisabled(p: ProjectRecord): boolean {
             重命名只改显示名称，不会重命名文件。移除登记不删除文件；移入回收站可从系统回收站恢复。删除在另一窗口打开的项目前，要先处理那个窗口。
           </p>
         </template>
-      </div>
+      </Scroll>
     </DialogContent>
   </Dialog>
 </template>

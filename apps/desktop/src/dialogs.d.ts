@@ -22,6 +22,7 @@ declare module "virtual:dialogs" {
 		ConfirmDialog: (...args: _A<typeof import("./dialogs/ConfirmDialog.vue")["default"]>) => _H<typeof import("./dialogs/ConfirmDialog.vue")["default"]>;
 		ProjectManagerDialog: (...args: _A<typeof import("./dialogs/ProjectManagerDialog.vue")["default"]>) => _H<typeof import("./dialogs/ProjectManagerDialog.vue")["default"]>;
 		RescheduleDialog: (...args: _A<typeof import("./dialogs/RescheduleDialog.vue")["default"]>) => _H<typeof import("./dialogs/RescheduleDialog.vue")["default"]>;
+		TaskCreateDialog: (...args: _A<typeof import("./dialogs/TaskCreateDialog.vue")["default"]>) => _H<typeof import("./dialogs/TaskCreateDialog.vue")["default"]>;
 		TaskEditDialog: (...args: _A<typeof import("./dialogs/TaskEditDialog.vue")["default"]>) => _H<typeof import("./dialogs/TaskEditDialog.vue")["default"]>;
 	};
 }

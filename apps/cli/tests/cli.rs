@@ -1,5 +1,5 @@
 use serde_json::Value;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use tempfile::TempDir;
 use todo_core::{create_project, set_open_project_ids};
@@ -27,6 +27,16 @@ fn setup() -> (TempDir, PathBuf) {
 fn run<T: AsRef<std::path::Path>>(root: &T, args: &[&str]) -> Output {
     Command::new(bin())
         .env("TODO_HOME", root.as_ref())
+        .env("TODO_DESKTOP_EXE", true_exe())
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn run_in(cwd: &Path, root: &Path, args: &[&str]) -> Output {
+    Command::new(bin())
+        .current_dir(cwd)
+        .env("TODO_HOME", root)
         .env("TODO_DESKTOP_EXE", true_exe())
         .args(args)
         .output()
@@ -66,16 +76,15 @@ fn err_json(out: Output) -> (i32, Value) {
 }
 
 #[test]
-fn selector_is_mandatory_and_projects_is_the_only_exception() {
+fn selector_rules_and_projects_rejects_selector() {
     let (dir, root) = setup();
-    let out = Command::new(bin())
-        .env("TODO_HOME", dir.path().join("home"))
-        .arg("today")
-        .output()
-        .unwrap();
+    let empty = dir.path().join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let out = run_in(&empty, &root, &["today"]);
     let (code, err) = err_json(out);
     assert_eq!(code, 2);
     assert_eq!(err["code"], "USAGE");
+    assert!(err["message"].as_str().unwrap().contains(".todo/todo.db"));
 
     let data = ok_json(run(&root, &["projects"]));
     assert_eq!(data["projects"].as_array().unwrap().len(), 1);
@@ -373,5 +382,166 @@ fn list_cursor_is_bound_to_filters_and_stdout_is_clean() {
     assert_eq!((code, err["code"].as_str().unwrap()), (2, "INVALID_CURSOR"));
     let help = run(&root, &["--help"]);
     assert!(help.status.success());
-    assert!(String::from_utf8_lossy(&help.stdout).contains("todo"));
+    let help_text = String::from_utf8_lossy(&help.stdout);
+    assert!(help_text.contains("todo"));
+    assert!(help_text.contains("init"));
+}
+
+#[test]
+fn init_creates_local_db_in_git_root_without_registering() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    let repo = dir.path().join("我的仓库");
+    let sub = repo.join("a").join("b");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+
+    let data = ok_json(run_in(&sub, &home, &["init"]));
+    assert_eq!(data["created"], true);
+    assert_eq!(data["project"]["name"], "我的仓库");
+    let db = repo.join(".todo").join("todo.db");
+    assert!(db.is_file());
+    assert_eq!(data["project"]["path"], data["path"]);
+    assert_eq!(
+        std::fs::canonicalize(&db).unwrap(),
+        std::fs::canonicalize(PathBuf::from(data["path"].as_str().unwrap())).unwrap()
+    );
+    assert!(!repo.join(".gitignore").exists());
+
+    // Registry is untouched by init.
+    let data = ok_json(run_in(&sub, &home, &["projects"]));
+    assert_eq!(data["projects"].as_array().unwrap().len(), 0);
+
+    // A second init refuses to overwrite the existing database.
+    let (code, err) = err_json(run_in(&sub, &home, &["init"]));
+    assert_eq!(code, 5);
+    assert_eq!(err["code"], "PROJECT_PATH_EXISTS");
+
+    // init rejects selectors.
+    let (code, err) = err_json(run_in(&sub, &home, &["--project", "x", "init"]));
+    assert_eq!(code, 2);
+    assert_eq!(err["code"], "USAGE");
+    let (code, err) = err_json(run_in(&sub, &home, &["--db", "x.db", "init"]));
+    assert_eq!(code, 2);
+    assert_eq!(err["code"], "USAGE");
+}
+
+#[test]
+fn init_name_defaults_truncates_and_validates() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    let plain = dir.path().join("无git目录");
+    std::fs::create_dir_all(&plain).unwrap();
+    let data = ok_json(run_in(&plain, &home, &["init"]));
+    assert_eq!(data["project"]["name"], "无git目录");
+    assert!(plain.join(".todo").join("todo.db").is_file());
+
+    let long = dir.path().join("a".repeat(90));
+    std::fs::create_dir_all(&long).unwrap();
+    let data = ok_json(run_in(&long, &home, &["init"]));
+    assert_eq!(
+        data["project"]["name"].as_str().unwrap().chars().count(),
+        80
+    );
+
+    let named = dir.path().join("named");
+    std::fs::create_dir_all(&named).unwrap();
+    let data = ok_json(run_in(&named, &home, &["init", "--name", "  自定义项目  "]));
+    assert_eq!(data["project"]["name"], "自定义项目");
+
+    let bad = dir.path().join("bad");
+    std::fs::create_dir_all(&bad).unwrap();
+    let (code, err) = err_json(run_in(&bad, &home, &["init", "--name", "  "]));
+    assert_eq!(code, 2);
+    assert_eq!(err["code"], "INVALID_TITLE");
+    assert!(!bad.join(".todo").join("todo.db").exists());
+}
+
+#[test]
+fn local_db_is_auto_discovered_from_cwd_until_git_boundary() {
+    let dir = tempfile::tempdir().unwrap();
+    let home = dir.path().join("home");
+    let repo = dir.path().join("repo");
+    let sub = repo.join("nested").join("deeper");
+    std::fs::create_dir_all(&sub).unwrap();
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+
+    // No local database and no selector.
+    let (code, err) = err_json(run_in(&sub, &home, &["today"]));
+    assert_eq!(code, 2);
+    assert_eq!(err["code"], "USAGE");
+    assert!(err["message"].as_str().unwrap().contains("init"));
+
+    ok_json(run_in(&repo, &home, &["init", "--name", "本地项目"]));
+    let data = ok_json(run_in(&sub, &home, &["add", "本地任务", "--tag", "仓库"]));
+    let id = data["task"]["id"].as_i64().unwrap().to_string();
+    assert_eq!(data["task"]["title"], "本地任务");
+    let data = ok_json(run_in(&sub, &home, &["today"]));
+    assert_eq!(data["project"]["name"], "本地项目");
+    assert_eq!(data["stats"]["dueToday"], 1);
+    let data = ok_json(run_in(&sub, &home, &["list", "--state", "open"]));
+    assert_eq!(data["items"].as_array().unwrap().len(), 1);
+    ok_json(run_in(&sub, &home, &["done", &id]));
+    let data = ok_json(run_in(&sub, &home, &["list", "--state", "done"]));
+    assert_eq!(data["items"].as_array().unwrap().len(), 1);
+
+    // Ordinary commands never register the local database.
+    let data = ok_json(run_in(&sub, &home, &["projects"]));
+    assert_eq!(data["projects"].as_array().unwrap().len(), 0);
+
+    // A nested git repo must not borrow the parent repo's local database.
+    let outer = dir.path().join("outer");
+    let inner_sub = outer.join("inner").join("sub");
+    std::fs::create_dir_all(&inner_sub).unwrap();
+    std::fs::create_dir_all(outer.join(".git")).unwrap();
+    std::fs::create_dir_all(outer.join("inner").join(".git")).unwrap();
+    ok_json(run_in(&outer, &home, &["init"]));
+    let (code, err) = err_json(run_in(&inner_sub, &home, &["today"]));
+    assert_eq!(code, 2);
+    assert_eq!(err["code"], "USAGE");
+    let data = ok_json(run_in(&outer, &home, &["today"]));
+    assert_eq!(data["project"]["name"], "outer");
+}
+
+#[test]
+fn explicit_selectors_override_local_db_and_view_registers_it() {
+    let (dir, root) = setup();
+    let repo = dir.path().join("repo");
+    std::fs::create_dir_all(repo.join(".git")).unwrap();
+    ok_json(run_in(&repo, &root, &["init", "--name", "本地库"]));
+    ok_json(run_in(&repo, &root, &["add", "本地任务"]));
+
+    let data = ok_json(run_in(&repo, &root, &["list"]));
+    assert_eq!(data["items"][0]["title"], "本地任务");
+
+    // --project overrides the local database.
+    ok_json(run_in(
+        &repo,
+        &root,
+        &["--project", "工作台", "add", "登记任务"],
+    ));
+    let data = ok_json(run_in(&repo, &root, &["--project", "工作台", "list"]));
+    assert_eq!(data["items"].as_array().unwrap().len(), 1);
+    assert_eq!(data["items"][0]["title"], "登记任务");
+
+    // --db overrides the local database.
+    let other_db = dir.path().join("proj").join("other.db");
+    todo_core::create_db_file(&other_db, "外部库").unwrap();
+    let other_s = other_db.to_string_lossy().to_string();
+    ok_json(run_in(&repo, &root, &["--db", &other_s, "add", "外部任务"]));
+    let data = ok_json(run_in(&repo, &root, &["--db", &other_s, "list"]));
+    assert_eq!(data["items"].as_array().unwrap().len(), 1);
+    assert_eq!(data["items"][0]["title"], "外部任务");
+
+    // view without selector registers and opens the local database.
+    let before = ok_json(run_in(&repo, &root, &["projects"]));
+    assert_eq!(before["projects"].as_array().unwrap().len(), 1);
+    let data = ok_json(run_in(&repo, &root, &["view"]));
+    assert_eq!(data["outcome"], "opened");
+    assert_eq!(data["project"]["name"], "本地库");
+    assert_eq!(data["registered"], true);
+    let after = ok_json(run_in(&repo, &root, &["projects"]));
+    let projects = after["projects"].as_array().unwrap();
+    assert_eq!(projects.len(), 2);
+    assert!(projects.iter().any(|p| p["name"] == "本地库"));
 }

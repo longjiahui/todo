@@ -2,30 +2,54 @@
 
 ## 1. 运行入口
 
-项目仓库位于工作区的 `todo/` 子目录，构建产物在 `todo/bin/`。以下命令在工作区根目录执行：
+发布包解压后的技能目录名为 `todo/`：
 
-```bash
-todo/bin/todo.exe              # CLI（Windows）
-todo\bin\todo.exe              # PowerShell / cmd 同样可用
-todo/bin/todo-desktop.exe      # 桌面端
+```text
+todo/
+├── SKILL.md
+├── REFERENCE.md
+├── INSTALL.md
+├── scripts/todo.sh
+└── bin/
+    ├── todo.exe
+    └── todo-desktop.exe
 ```
 
-进入 `todo/` 后可直接写 `bin/todo.exe`、`bin/todo-desktop.exe`。OpenCode 技能入口位于仓库内 `.opencode/skills/todo/SKILL.md`。
+日常统一经 launcher 调用（不需要 Node，只要 POSIX sh；Windows 用 Git Bash）：
 
-`TODO_HOME` 可覆盖应用数据根目录（测试隔离），`TODO_DESKTOP_EXE` 可覆盖 `view` 启动的桌面端路径。数据根目录默认是 `dirs::data_dir()/TodoToday`，Windows 为 `%APPDATA%\TodoToday`。
+```bash
+sh todo/scripts/todo.sh --help
+sh todo/scripts/todo.sh projects
+```
+
+`scripts/todo.sh` 按以下顺序查找程序：
+
+1. `TODO_BIN`：设置了就必须存在且可执行，失败直接报错，不静默降级。
+2. `<技能目录>/bin/todo.exe`（发布包布局；非 Windows 为 `bin/todo`）。
+3. `<技能目录>/../bin/todo.exe`（源码仓库布局：`skill/` 与 `bin/` 同级）。
+4. PATH 上的 `todo` / `todo.exe`。
+
+launcher 原样透传参数、stdout/stderr 与退出码。找不到程序或无法执行时，按输出协议向 stderr 写一行 JSON（`BINARY_NOT_FOUND` / `LAUNCH_FAILED`，退出码 5），stdout 为空。
+
+也可以直接运行 `todo/bin/todo.exe`、`todo/bin/todo-desktop.exe`；此时 `view` 按 `todo.exe` 同目录查找桌面端。
+
+环境变量：`TODO_HOME` 覆盖应用数据根目录（测试隔离），`TODO_DESKTOP_EXE` 覆盖 `view` 启动的桌面端路径，`TODO_BIN` 覆盖 launcher 使用的 CLI 路径。数据根目录默认是 `dirs::data_dir()/TodoToday`，Windows 为 `%APPDATA%\TodoToday`。
 
 ## 2. CLI 选择器
 
 ```text
 todo --project <名称或ID> <命令> [参数]
 todo --db <路径> <命令> [参数]
+todo <命令> [参数]                 # 使用最近的 .todo/todo.db
+todo init [--name <名称>]
 todo projects
 ```
 
-- 除 `projects` 外，每条命令必须且只能带一个选择器，且必须写在子命令之前。
-- 同时给 `--project` 和 `--db`、都不给、把选择器写到子命令之后：`USAGE`，退出码 2。
+- 优先级：显式 `--project` 或 `--db` > 自动发现的本地库。`--project` 与 `--db` 互斥，同时给报 `USAGE`；选择器必须写在子命令之前。
+- 不带选择器且不是 `projects` / `init` 时，从当前工作目录逐级向上查找 `.todo/todo.db`，取最近的一个。检查完某一层后，如果该层含 `.git`（目录或 worktree 文件）就停止，不向父仓库借库；没有 git 边界时一直到文件系统根。找不到报 `USAGE`（退出码 2），消息提示 `todo init`、`--project` 或 `--db`。
+- `init` 与 `projects` 不接受选择器，带选择器报 `USAGE`。
+- 自动发现与 `--db` 指向的库都必须是已存在且校验通过的 v2 待办库；相对 `--db` 路径按调用时工作目录解析。普通命令不写登记表；只有 `view` 会把未登记的合法库登记进 `registry.json`。
 - `--project` 按登记表匹配：先精确匹配完整项目 ID，再匹配显示名（去首尾空格、拉丁字母忽略大小写）。重名在登记层被禁止，若仍不唯一会报 `PROJECT_NOT_FOUND` 并提示改用 ID。
-- `--db` 必须指向已存在且校验通过的 v2 待办库；相对路径按调用时工作目录解析。普通命令不登记；只有 `view` 登记未登记的合法库。
 - 项目名/路径含空格或中文时直接用 shell 原生引号，例如 `--project "工作台 2026"`、`--db "D:/待办/学习 2026.db"`。
 
 ## 3. 命令与返回
@@ -38,11 +62,27 @@ todo projects
 {"ok":true,"data":{"projects":[{"id":"uuid","name":"我的待办","path":"C:\\...\\我的待办.db","lastOpenedAt":"2026-12-23T17:17:49+08:00","lastActive":true,"isOpen":false,"exists":true}]}}
 ```
 
-`isOpen` 来自桌面端维护的打开窗口集合；`lastActive` 是登记表中的上次活动项目（冷启动恢复用），不代表当前前台窗口。
+`isOpen` 来自桌面端维护的打开窗口集合；`lastActive` 是登记表中的上次活动项目（冷启动恢复用），不代表当前前台窗口。未登记的 `.todo/todo.db` 不会出现在列表里，直到对它执行 `view`。
+
+### init
+
+```text
+todo init [--name <名称>]
+```
+
+- 从当前工作目录向上找最近的含 `.git`（目录或 worktree 文件）的目录作为仓库根；找不到则用当前工作目录。
+- 创建 `<仓库根>/.todo/todo.db`（以 `create_new` 创建，不覆盖已有文件）；已存在报 `PROJECT_PATH_EXISTS`（退出码 5），不修改原文件。
+- 默认项目名 = 仓库根目录名（去首尾空格，超过 80 字截断，取不到名字时用 `我的待办`）；`--name` 去首尾空格后校验非空且不超过 80 字（`INVALID_TITLE`，退出码 2）。
+- 不修改 `.gitignore`，不写登记表。是否把 `.todo/todo.db` 提交进 git 由仓库自己决定：团队共享就提交（SQLite 为二进制，合并冲突需人工保留一份库），个人本地就忽略。
+- 返回：
+
+```json
+{"project":{"id":"uuid","name":"我的项目","path":"C:\\repo\\.todo\\todo.db","revision":0},"path":"C:\\repo\\.todo\\todo.db","created":true}
+```
 
 ### today
 
-`data` 包含：`project{id,name,path,revision}`、`date`、`stats`、`overdue[]`、`today[]`、`done[]`（仅今日完成）。`stats`：`dueToday`、`overdue`、`doneToday`、`total`、`remaining`、`percent`。`total = dueToday + overdue + doneToday`，`remaining = dueToday + overdue`，`percent = round(doneToday / total * 100)`，无任务时为 0。
+`data` 包含：`project{id,name,path,revision}`、`date`、`stats`、`overdue[]`、`today[]`、`done[]`（仅今日完成）。`stats`：`dueToday`、`overdue`、`doneToday`、`total`、`remaining`、`percent`。`total = dueToday + overdue + doneToday`，`remaining = dueToday + overdue`，`percent = round(doneToday / total * 100)`，无任务时为 0。不带选择器时使用最近的 `.todo/todo.db`。
 
 ### add / edit / done / undo / reschedule / delete
 
@@ -63,8 +103,10 @@ todo projects
 ### list
 
 ```text
-todo --project X list [--state open|done] [--tag 标签] [--query 文本] [--done-from YYYY-MM-DD] [--done-to YYYY-MM-DD] [--limit 1..200] [--cursor 游标]
+todo list [--state open|done] [--tag 标签] [--query 文本] [--done-from YYYY-MM-DD] [--done-to YYYY-MM-DD] [--limit 1..200] [--cursor 游标]
 ```
+
+命令前可加 `--project <名称或ID>` 或 `--db <路径>` 覆盖本地库；什么都不加就用最近的 `.todo/todo.db`。
 
 - `state` 默认 `open`。`open` 按到期日升序 → 优先级升序 → ID 升序；`done` 按完成时间倒序 → ID 倒序。返回 `{"items":[Task],"nextCursor":string|null}`。
 - `--tag` 精确匹配；`--query` 忽略大小写匹配标题、备注、标签及 `#标签`。
@@ -75,19 +117,22 @@ todo --project X list [--state open|done] [--tag 标签] [--query 文本] [--don
 ### view
 
 ```text
+todo view
 todo --project <名称或ID> view
 todo --db <路径> view
 ```
 
+- 不带选择器：使用最近的 `.todo/todo.db`，未登记则先登记再开窗。
 - `--db` 是未登记的合法 v2 库：先登记（名称取库内显示名；重名追加 `（2）`），再开窗。
 - 应用未运行：冷启动并只打开该项目窗口。应用已运行：已有该项目窗口（含最小化、被系统隐藏、在其他虚拟桌面）则还原聚焦，返回 `outcome:"focused"`；否则复用空状态窗或新开窗，返回 `opened`。不产生重复窗口。
 - 返回：`{"outcome":"opened|focused","project":{...},"registered":true}`。
-- 找不到桌面端或启动失败：`VIEW_FAILED`（5），已登记的合法项目保留登记。`--project` 指向的登记文件丢失报 `DB_NOT_FOUND`（5）。
+- 找不到桌面端或启动失败：`VIEW_FAILED`（5），`details.expected` 给出期望路径；已登记的合法项目保留登记。`--project` 指向的登记文件丢失报 `DB_NOT_FOUND`（5）。
 
 ## 4. 输出信封与错误
 
 - 成功：stdout 恰好一行紧凑 UTF-8 JSON（无缩进、无日志、无 BOM），`{"ok":true,"data":...}`，退出码 0，stderr 为空。
 - 失败：stdout 为空，stderr 恰好一行 `{"ok":false,"error":{"code":"...","message":"中文说明","details":{...}}}`。
+- launcher 层错误遵守同一信封：`BINARY_NOT_FOUND` / `LAUNCH_FAILED`，`details.searched` 列出查找过的候选位置，退出码 5。
 - `--help` / `--version` 是纯文本并退出 0。
 
 | 退出码 | 含义 | 错误码 |
@@ -96,7 +141,7 @@ todo --db <路径> view
 | 2 | 用法或参数校验 | `USAGE`、`TITLE_EMPTY`、`INVALID_TITLE`、`INVALID_DATE`、`INVALID_PRIORITY`、`INVALID_TAG`、`NO_CHANGES`、`CONFLICTING_FLAGS`、`INVALID_ARGUMENT`、`INVALID_CURSOR` |
 | 3 | 目标不存在 | `PROJECT_NOT_FOUND`、`TASK_NOT_FOUND` |
 | 4 | 状态冲突 / 可重试忙 | `TASK_DONE`、`DB_BUSY`、`PROJECT_OPEN`、`PROJECT_OPEN_OTHER`、`PROJECT_NAME_CONFLICT` |
-| 5 | 文件、数据库或开窗失败 | `DB_NOT_FOUND`、`NOT_A_TODO_DB`、`SCHEMA_TOO_NEW`、`DB_CORRUPT`、`READ_ONLY`、`WRITE_FAILED`、`REGISTRY_CORRUPT`、`PROJECT_PATH_EXISTS`、`INVALID_PATH`、`DUPLICATE_PROJECT`、`TRASH_FAILED`、`VIEW_FAILED`、`FILE_IO`、`MIGRATION_FAILED` |
+| 5 | 文件、数据库、开窗或启动器失败 | `DB_NOT_FOUND`、`NOT_A_TODO_DB`、`SCHEMA_TOO_NEW`、`DB_CORRUPT`、`READ_ONLY`、`WRITE_FAILED`、`REGISTRY_CORRUPT`、`PROJECT_PATH_EXISTS`、`INVALID_PATH`、`DUPLICATE_PROJECT`、`TRASH_FAILED`、`VIEW_FAILED`、`FILE_IO`、`MIGRATION_FAILED`、`BINARY_NOT_FOUND`、`LAUNCH_FAILED` |
 | 1 | 未预期内部错误 | `INTERNAL` |
 
 ## 5. 桌面端
@@ -169,6 +214,7 @@ CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 ```
 
 - 保持 `journal_mode=DELETE`，不开 WAL；常态就是一个 `.db` 文件，可直接复制/移动。复制或移动后项目身份由库内 `project_id` 保持；同一 ID 登记到第二个路径会被拒绝。
+- 仓库本地库 `.todo/todo.db` 与任意位置的项目库格式完全相同；`init` 只是按约定地点创建它。桌面端可通过“打开”选中它，`view` 会自动登记它。
 - 连接设置 `busy_timeout=5000`，写事务短小；`DB_BUSY` 返回错误不静默重试。
 - 不兼容 v1 待办库。旧库不通过程序打开；迁移只作为一次性运维操作完成。
 
@@ -183,7 +229,7 @@ CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 }
 ```
 
-- 仅桌面端写入；名称以数据库 `meta.name` 为准，登记表里的 `name` 只用于文件丢失时展示。
+- 由桌面端与 CLI `view` 写入；名称以数据库 `meta.name` 为准，登记表里的 `name` 只用于文件丢失时展示。`init` 与普通命令不写登记表。
 - `openProjectIds` 在每次窗口绑定/解绑/聚焦时同步，供 CLI `projects.isOpen` 使用；应用下次启动会按实际窗口重写。
 - 原子写入：同目录临时文件 → `sync_all` → 原子替换。文件损坏报 `REGISTRY_CORRUPT` 并保留原文件，不自动重置。
 - 界面主题偏好（`system` / `light` / `dark`，默认 `system`）存在 WebView 的 `localStorage["todotoday.theme"]`，由前端 `useTheme` 应用到 `<html class="dark">` 与 `colorScheme`；同源窗口通过 `storage` 事件与 Tauri 前端事件 `theme-changed` 同步，不改动数据目录，也不需要 Tauri 命令。
@@ -194,9 +240,11 @@ CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 
 | 现象 | 处理 |
 | --- | --- |
-| `todo/bin/todo.exe` 不存在 | 在 `todo/` 执行 `pnpm build`；需要 Rust 1.94+、Node 20+、pnpm 10 |
-| `view` 报 `VIEW_FAILED` | 确认 `todo/bin/todo-desktop.exe` 与 `todo.exe` 同目录，或设置 `TODO_DESKTOP_EXE` |
-| 命令报 `USAGE` | 选择器必须写在子命令前，且只能给一个；用 `todo projects` 查名称 |
+| `BINARY_NOT_FOUND` | 确认技能目录内有 `bin/todo.exe`（重新完整解压发布包，保持 `todo/` 目录名和结构），或设置 `TODO_BIN` 指向可执行文件 |
+| `LAUNCH_FAILED` | `TODO_BIN` 或技能内的程序无法执行：检查文件是否完整、是否有执行权限 |
+| `view` 报 `VIEW_FAILED` | 确认 `todo-desktop.exe` 与 `todo.exe` 同目录，或设置 `TODO_DESKTOP_EXE` |
+| 命令报 `USAGE`（无选择器） | 当前目录及上级没有 `.todo/todo.db`：在仓库根执行 `todo init`，或用 `--project` / `--db`；选择器必须写在子命令前且只能给一个；用 `todo projects` 查名称 |
+| `init` 报 `PROJECT_PATH_EXISTS` | 当前仓库已有 `.todo/todo.db`，不会覆盖；直接使用它，或换一个仓库 |
 | 桌面窗口不刷新 CLI 修改 | 后端约 1.2 秒内监听到 `revision` 变化；窗口重新聚焦也会刷新。超过数秒未更新时重开窗口并保留日志 |
 | 关闭窗口后找不到应用 | 应用留在托盘；左键托盘图标恢复最近窗口，右键“退出今日待办”才真正退出 |
 | 托盘显示“尚未选择项目/没有打开的项目” | 关掉最后一扇窗后应用仍在托盘，数字与快速添加不可用是预期行为；左键打开项目列表 |
@@ -207,8 +255,6 @@ CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 
 ## 8. 验证口径
 
-```bash
-pnpm verify
-```
+源码仓库用 `pnpm verify`：`cargo fmt --check` → `cargo clippy --workspace --all-targets -D warnings` → `cargo test --workspace` → 技能检查（frontmatter、相对链接、launcher 语法、CLI 子命令与技能文档一致）→ launcher 单元测试 → 前端 Vitest → 前端类型检查与 Vite 构建。`pnpm release` 自动先构建再产出 `dist-release/todo-v<版本>-windows-x64.zip` 与 `SHA256SUMS.txt`（加 `--skip-build` 可复用已有 `bin/`）。
 
-按顺序执行：`cargo fmt --check` → `cargo clippy --workspace --all-targets -D warnings` → `cargo test --workspace` → 前端 Vitest → 前端类型检查与 Vite 构建。`pnpm build` 单独产出可执行文件。
+发布包冒烟：解压 zip 后，在临时仓库里用 `sh todo/scripts/todo.sh` 依次执行 `init → add → today → list → done`，确认 stdout 为单行 JSON、退出码正确，且 `view` 能找到与 `todo.exe` 同目录的 `todo-desktop.exe`。

@@ -2,23 +2,23 @@
 
 一个本地优先、一项目一 `.db` 的待办工具：Tauri 桌面端负责看板、多窗口、托盘与项目管理，Rust CLI 提供全 JSON 的终端接口。两者共用 `todo-core`，没有第二套数据规则。
 
-项目仓库位于工作区的 `todo/` 子目录；OpenCode 技能入口在仓库内 `.opencode/skills/todo/SKILL.md`。
+技能源码在 `skill/`，由仓库维护并随 GitHub Release 便携包分发（不在本仓库内作为 OpenCode 技能被发现）。完整 CLI 协议、数据模型与排障见 [skill/REFERENCE.md](skill/REFERENCE.md)。
 
 ## 目录
 
 ```text
-todo/                            # 本仓库根目录（工作区的 todo 子目录）
-├── .opencode/skills/todo/      # OpenCode 技能（SKILL.md）
-├── REFERENCE.md                # CLI 协议、数据模型与排障手册
+todo/                            # 本仓库根目录
+├── skill/                      # 随发布包分发的技能：SKILL.md / REFERENCE.md / INSTALL.md / scripts/todo.sh
 ├── Cargo.toml                  # Rust workspace
 ├── crates/todo-core/           # SQLite、校验、看板查询、项目登记
 ├── apps/cli/                   # todo.exe：全 JSON CLI
 ├── apps/desktop/
 │   ├── src/                    # Vue 3 + TypeScript + Tailwind CSS v4 + shadcn-vue 界面
 │   └── src-tauri/              # Tauri 多窗口、托盘、命令
-├── scripts/                    # build.mjs / verify.mjs
+├── scripts/                    # build.mjs / release.mjs / verify.mjs / skill-check.mjs / skill.test.mjs
 ├── assets/icon.svg             # 品牌图标源
-└── bin/                        # 构建产物：todo.exe、todo-desktop.exe（不提交）
+├── bin/                        # 构建产物：todo.exe、todo-desktop.exe（不提交）
+└── dist-release/               # pnpm release 产物：zip 与 SHA256SUMS.txt（不提交）
 ```
 
 ## 环境
@@ -34,29 +34,41 @@ todo/                            # 本仓库根目录（工作区的 todo 子目
 cd todo
 pnpm install
 pnpm dev                 # 启动 Vite + Tauri 开发窗口
-pnpm verify              # 格式、Clippy、Rust 测试、前端测试、类型检查与前端构建
+pnpm verify              # 格式、Clippy、Rust 测试、技能检查、launcher 测试、前端测试、类型检查与前端构建
 pnpm build               # 产出 bin/todo.exe 与 bin/todo-desktop.exe（Windows 便携版）
+pnpm release             # 校验版本、构建并产出 dist-release/ 下的便携 zip 与 SHA256SUMS.txt
 pnpm build:web           # 只构建前端
 ```
+
+`pnpm release` 先运行 `scripts/build.mjs`；复用已有 `bin/` 可用 `node scripts/release.mjs --skip-build`。版本基准是根 `package.json` 的 `version`，脚本会校验 `Cargo.toml`、`apps/desktop/package.json`、`apps/desktop/src-tauri/tauri.conf.json` 与之一致；不一致直接失败。
 
 首次使用 Tauri 依赖时无需全局安装 `cargo tauri`，仓库内 `@tauri-apps/cli` 已处理。
 
 ## 运行
 
-以下命令默认在工作区根目录（`C:\Users\longj\Desktop\opencode-default-workspace`）执行；项目仓库在 `todo/`。
+以下命令在仓库根目录执行：
 
-- 桌面端：直接运行 `todo/bin/todo-desktop.exe`。没有项目时进入空状态，新建或打开 `.db`；已有登记项目时恢复上次活动项目窗口。
-- 终端：`todo/bin/todo.exe --help`，或 `todo/bin/todo.exe projects`；进入 `todo/` 后也可写 `bin/todo.exe`。
-- 从终端唤起桌面端：`todo/bin/todo.exe --project "我的待办" view`，或 `todo/bin/todo.exe --db "D:/待办/学习.db" view`。`view` 会在项目窗口已存在时聚焦它，否则复用空状态窗或新开窗；未登记的合法 `--db` 会自动登记。
+- 桌面端：直接运行 `bin/todo-desktop.exe`。没有项目时进入空状态，新建或打开 `.db`；已有登记项目时恢复上次活动项目窗口。
+- 终端：`bin/todo.exe --help`，或 `bin/todo.exe projects`。
+- 仓库本地库：`bin/todo.exe init [--name "<名称>"]` 在最近的 git 仓库根创建 `.todo/todo.db`（找不到 `.git` 用当前目录；已存在报 `PROJECT_PATH_EXISTS` 不覆盖；不登记、不改 `.gitignore`；是否提交进 git 由仓库自己决定）。之后不带选择器执行命令时，CLI 从当前目录向上查找最近的 `.todo/todo.db`，遇到 `.git` 边界停止；显式 `--project` / `--db` 仍可覆盖。
+- 经技能 launcher：`sh skill/scripts/todo.sh <命令>`（发布包内为 `sh todo/scripts/todo.sh <命令>`）。不需要 Node，按 `TODO_BIN` → 技能内 `bin/todo.exe` → 上级 `../bin/todo.exe` → PATH 查找程序并透传 stdio 与退出码。
+- 从终端唤起桌面端：`bin/todo.exe view`（仓库本地库）、`bin/todo.exe --project "我的待办" view` 或 `bin/todo.exe --db "D:/待办/学习.db" view`。`view` 会在项目窗口已存在时聚焦它，否则复用空状态窗或新开窗；未登记的合法本地库或 `--db` 会先自动登记，普通命令不登记。
+
+## 发布
+
+- `pnpm release` 产出 `dist-release/todo-v<版本>-windows-x64.zip` 与 `dist-release/SHA256SUMS.txt`。
+- zip 顶层目录必须是 `todo/`（技能 ID 取目录名），内含 `SKILL.md`、`REFERENCE.md`、`INSTALL.md`、`scripts/todo.sh`、`bin/todo.exe`、`bin/todo-desktop.exe`；解压到技能目录即可使用，另有 [skill/INSTALL.md](skill/INSTALL.md) 说明。
+- 把 zip 与 `SHA256SUMS.txt` 作为 GitHub Release 资产上传；仓库暂不含 GitHub Actions 自动发布。
 
 ## 数据位置
 
 - 应用数据根目录：`dirs::data_dir()/TodoToday`（Windows 为 `%APPDATA%\TodoToday`）。
 - 默认项目目录：`<数据根>/TodoProjects/`，新建项目时可在系统保存对话框中改为任意位置。
-- 登记表：`<数据根>/registry.json`。
+- 登记表：`<数据根>/registry.json`，由桌面端与 CLI `view` 写入。
+- 仓库本地库：`<仓库根>/.todo/todo.db`，与普通项目库格式相同（schema v2）；`init` 创建，不自动登记。
 - 界面主题（跟随系统 / 浅色 / 深色，默认跟随系统）只存在 WebView 的 `localStorage["todotoday.theme"]`，不写入数据目录；同源窗口通过 `storage` 事件与 Tauri 前端事件 `theme-changed` 保持同步。
 - 一个项目就是一个 `.db` 文件，库内保存任务、项目 ID、显示名与 `revision`；重命名只改显示名，不碰文件名。
-- `TODO_HOME` 环境变量可覆盖数据根目录（测试隔离用），`TODO_DESKTOP_EXE` 可覆盖 `view` 查找桌面端的位置。
+- `TODO_HOME` 环境变量可覆盖数据根目录（测试隔离用），`TODO_DESKTOP_EXE` 可覆盖 `view` 查找桌面端的位置，`TODO_BIN` 可覆盖技能 launcher 使用的 CLI 路径。
 
 ## 多窗口规则
 
@@ -77,8 +89,9 @@ pnpm build:web           # 只构建前端
 ## 测试
 
 - `crates/todo-core/tests/core.rs`：建库、CRUD、幂等、校验、列表与日期筛选、游标绑定、历史分页、项目登记与身份校验。
-- `apps/cli/tests/cli.rs`：全 JSON 协议、选择器、退出码、`--db` 不登记、`projects` 例外、`view` 失败路径。
-- `apps/desktop/src/**/*.test.ts`：前端错误映射与交互单元测试；多窗口/托盘依赖真实 Tauri 窗口，通过 `pnpm dev` 或 `todo/bin/todo-desktop.exe` 人工冒烟。
+- `apps/cli/tests/cli.rs`：全 JSON 协议、选择器、退出码、`--db` 不登记、`projects` 例外、`init`、`.todo/todo.db` 自动发现与 `.git` 边界、`view` 登记与失败路径。
+- `scripts/skill-check.mjs` / `scripts/skill.test.mjs`：技能 frontmatter、相对链接、launcher 语法与查找优先级、CLI 子命令与技能文档双向一致、仓库路径残留检查。
+- `apps/desktop/src/**/*.test.ts`：前端错误映射与交互单元测试；多窗口/托盘依赖真实 Tauri 窗口，通过 `pnpm dev` 或 `bin/todo-desktop.exe` 人工冒烟。
 
 ## 边界
 

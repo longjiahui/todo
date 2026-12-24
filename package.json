@@ -4,12 +4,18 @@
   "version": "0.1.0",
   "packageManager": "pnpm@10.25.0",
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"]
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   },
   "scripts": {
     "dev": "pnpm --dir apps/desktop tauri dev",
     "build:web": "pnpm --dir apps/desktop build",
     "build": "node scripts/build.mjs",
-    "verify": "node scripts/verify.mjs"
+    "verify": "node scripts/verify.mjs",
+    "release": "node scripts/release.mjs"
+  },
+  "devDependencies": {
+    "adm-zip": "^0.6.1"
   }
 }

@@ -12,6 +12,8 @@ function run(command, args, cwd = root) {
 run("cargo", ["fmt", "--all", "--", "--check"]);
 run("cargo", ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]);
 run("cargo", ["test", "--workspace"]);
+run("node", ["scripts/skill-check.mjs"]);
+run("node", ["--test", "scripts/skill.test.mjs"]);
 run("pnpm", ["--dir", "apps/desktop", "test"]);
 run("pnpm", ["--dir", "apps/desktop", "build"]);
 console.log("\n验证通过。");

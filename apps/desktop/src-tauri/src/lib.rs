@@ -1022,7 +1022,7 @@ fn handle_launch_args(app: &AppHandle, args: &[String]) {
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(AppState::new())
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             handle_launch_args(app, &args);
@@ -1094,6 +1094,16 @@ pub fn run() {
             finalize_close,
             perform_quit,
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("error while running TodoToday");
+    app.run(|_app_handle, event| {
+        if let tauri::RunEvent::ExitRequested {
+            api, code: None, ..
+        } = event
+        {
+            // Closing the last window destroys it but the app stays in the tray.
+            // Only the tray quit action (app.exit) may terminate the process.
+            api.prevent_exit();
+        }
+    });
 }

@@ -21,12 +21,15 @@ fn create_and_query_board() {
     let path = db_path(&dir);
     create_db_file(&path, "我的待办").unwrap();
     let mut conn = open_db(&path).unwrap();
-    let base = day(2026, 12, 23);
+    let base = today_local();
+    let yesterday = (base - chrono::Duration::days(1))
+        .format("%Y-%m-%d")
+        .to_string();
     let a = create_task(
         &mut conn,
         NewTask {
             title: "逾期的".into(),
-            due: Some("2026-12-22".into()),
+            due: Some(yesterday),
             priority: Some(1),
             tags: vec!["工作".into()],
             ..Default::default()

@@ -70,7 +70,10 @@ function onCheckedChange() {
 </script>
 
 <template>
-  <li v-if="isUpcoming" class="group/row flex items-start gap-2 px-4 py-1.5">
+  <li
+    v-if="isUpcoming"
+    class="group/row flex items-start gap-2 rounded-xl border border-border/70 bg-card px-3 py-2.5 text-card-foreground shadow-sm transition-colors hover:bg-accent/30"
+  >
     <span
       :class="
         cn(
@@ -123,7 +126,7 @@ function onCheckedChange() {
     v-else
     :class="
       cn(
-        'group/row relative grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-3 px-4 py-2.5 transition-colors hover:bg-accent/40',
+        'group/row relative grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-3 rounded-xl border border-border/70 bg-card px-4 py-3 text-card-foreground shadow-sm transition-colors hover:bg-accent/30',
         busy && 'opacity-60',
       )
     "

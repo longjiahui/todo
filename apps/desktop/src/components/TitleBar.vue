@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Check, ChevronDown, Copy, FolderOpen, Minus, Plus, Settings2, Square, X } from "@lucide/vue";
+import { Scroll } from "@anfo/scroll-vue";
 import type { ProjectContext, ProjectRecord } from "@/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -202,7 +203,7 @@ onBeforeUnmount(() => {
                 @keydown="onFilterKey"
               />
             </div>
-            <div class="min-h-0 overflow-y-auto">
+            <Scroll class="flex min-h-0 flex-col">
               <button
                 v-for="p in ordered.rest"
                 :key="p.id"
@@ -228,7 +229,7 @@ onBeforeUnmount(() => {
                 </span>
               </button>
               <div v-if="!ordered.rest.length" class="px-2.5 py-2 text-[13px] text-muted-foreground">没有匹配的项目</div>
-            </div>
+            </Scroll>
           </template>
 
           <div class="mt-1 grid grid-cols-2 border-t border-border/60 pt-1">

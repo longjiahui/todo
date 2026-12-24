@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ClipboardList, FolderOpen, Plus } from "@lucide/vue";
+import { Scroll } from "@anfo/scroll-vue";
 import type { ProjectRecord } from "@/types";
 import { Button } from "@/components/ui/button";
 import AppHeader from "@/components/AppHeader.vue";
@@ -17,8 +18,8 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-[1200px] px-4 pt-5 pb-8">
-    <AppHeader :hero="props.hero" :stats="null" :loading="false" note="尚未选择项目" />
+  <div class="w-full px-4 pt-5 pb-8">
+    <AppHeader :hero="props.hero" note="尚未选择项目" />
 
     <div class="mx-auto mt-8 max-w-[680px] space-y-4">
       <section class="rounded-2xl border border-border/70 bg-card px-6 py-12 text-center text-card-foreground shadow-sm">
@@ -41,7 +42,7 @@ const emit = defineEmits<{
 
       <section v-if="props.projects.length" class="rounded-2xl border border-border/70 bg-card text-card-foreground shadow-sm">
         <h2 class="px-4 pt-4 pb-1 text-xs font-medium text-muted-foreground">已登记项目</h2>
-        <div class="max-h-[320px] overflow-y-auto px-2 pb-2">
+        <Scroll class="flex max-h-[320px] flex-col" viewport-class="px-2 pb-2">
           <button
             v-for="p in props.projects"
             :key="p.id"
@@ -56,7 +57,7 @@ const emit = defineEmits<{
               {{ p.isOpen ? "已打开" : !p.exists ? "文件丢失" : `${p.total} 项` }}
             </span>
           </button>
-        </div>
+        </Scroll>
       </section>
     </div>
   </div>
