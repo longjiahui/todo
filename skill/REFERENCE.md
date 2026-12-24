@@ -22,12 +22,12 @@ sh todo/scripts/todo.sh --help
 sh todo/scripts/todo.sh projects
 ```
 
-`scripts/todo.sh` 按以下顺序查找程序：
+技能自带 CLI 与桌面端，`scripts/todo.sh` 只按以下顺序查找程序：
 
 1. `TODO_BIN`：设置了就必须存在且可执行，失败直接报错，不静默降级。
-2. `<技能目录>/bin/todo.exe`（发布包布局；非 Windows 为 `bin/todo`）。
-3. `<技能目录>/../bin/todo.exe`（源码仓库布局：`skill/` 与 `bin/` 同级）。
-4. PATH 上的 `todo` / `todo.exe`。
+2. `<技能目录>/bin/todo.exe`（技能自带；非 Windows 为 `bin/todo`）。
+
+不会回退到上级目录或 PATH；技能目录必须包含 `bin/todo.exe` 才完整。
 
 launcher 原样透传参数、stdout/stderr 与退出码。找不到程序或无法执行时，按输出协议向 stderr 写一行 JSON（`BINARY_NOT_FOUND` / `LAUNCH_FAILED`，退出码 5），stdout 为空。
 
@@ -240,7 +240,7 @@ CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 
 | 现象 | 处理 |
 | --- | --- |
-| `BINARY_NOT_FOUND` | 确认技能目录内有 `bin/todo.exe`（重新完整解压发布包，保持 `todo/` 目录名和结构），或设置 `TODO_BIN` 指向可执行文件 |
+| `BINARY_NOT_FOUND` | 确认技能目录内有 `bin/todo.exe`（技能自带 CLI；重新安装完整技能目录，保持 `todo/` 目录名和结构），或设置 `TODO_BIN` 指向可执行文件 |
 | `LAUNCH_FAILED` | `TODO_BIN` 或技能内的程序无法执行：检查文件是否完整、是否有执行权限 |
 | `view` 报 `VIEW_FAILED` | 确认 `todo-desktop.exe` 与 `todo.exe` 同目录，或设置 `TODO_DESKTOP_EXE` |
 | 命令报 `USAGE`（无选择器） | 当前目录及上级没有 `.todo/todo.db`：在仓库根执行 `todo init`，或用 `--project` / `--db`；选择器必须写在子命令前且只能给一个；用 `todo projects` 查名称 |
@@ -255,6 +255,6 @@ CREATE INDEX idx_tasks_completed ON tasks (completed_at);
 
 ## 8. 验证口径
 
-源码仓库用 `pnpm verify`：`cargo fmt --check` → `cargo clippy --workspace --all-targets -D warnings` → `cargo test --workspace` → 技能检查（frontmatter、相对链接、launcher 语法、CLI 子命令与技能文档一致）→ launcher 单元测试 → 前端 Vitest → 前端类型检查与 Vite 构建。`pnpm release` 自动先构建再产出 `dist-release/todo-v<版本>-windows-x64.zip` 与 `SHA256SUMS.txt`（加 `--skip-build` 可复用已有 `bin/`）。
+技能包自带 `bin/todo.exe`、`bin/todo-desktop.exe` 与 launcher；另有桌面端安装包 `TodoToday_<版本>_x64-setup.exe`。源码仓库的验证与发布流程见仓库根 README。
 
-发布包冒烟：解压 zip 后，在临时仓库里用 `sh todo/scripts/todo.sh` 依次执行 `init → add → today → list → done`，确认 stdout 为单行 JSON、退出码正确，且 `view` 能找到与 `todo.exe` 同目录的 `todo-desktop.exe`。
+发布包冒烟：解压 zip 后，在临时仓库里用 `sh todo/scripts/todo.sh` 依次执行 `init → add → today → list → done`，确认 stdout 为单行 JSON、退出码正确，且 `view` 能找到与 `todo.exe` 同目录的 `todo-desktop.exe`。安装包安装后直接打开桌面端不应出现控制台窗口。

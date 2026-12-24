@@ -20,7 +20,7 @@ description: 管理本地待办项目：一个项目是一个 .db 文件，仓�
 sh "<本技能目录>/scripts/todo.sh"
 ```
 
-把 `<本技能目录>` 换成包含 `SKILL.md` 的绝对路径（目录名通常是 `todo`）。launcher 不需要 Node，会自己定位程序：`TODO_BIN` → 技能目录内 `bin/todo(.exe)` → 技能上级目录 `../bin/todo(.exe)` → PATH。不要绕过它去猜 exe 路径。
+把 `<本技能目录>` 换成包含 `SKILL.md` 的绝对路径（目录名通常是 `todo`）。技能自带 CLI（`bin/todo(.exe)`）与桌面端（`bin/todo-desktop(.exe)`），launcher 不需要 Node，只使用 `TODO_BIN`（若设置）或技能目录内的 `bin/todo(.exe)`，不依赖 PATH 或上级目录。不要绕过它去猜 exe 路径。
 
 ## 项目选择（选择器放在子命令之前）
 
@@ -105,6 +105,6 @@ T --db "D:/待办/学习 2026.db" view
 - **刷新**：CLI 修改的是磁盘上的项目库；已打开的桌面窗口由后端监视线程在约 1 秒内自动刷新，无需提醒用户重开。
 - **完成状态**：逾期任务留在逾期区，不会自动顺延；完成后计入“今日已完成”，需要顺延就 `reschedule`。已完成任务不能直接改期，先 `undo`。
 - **作用域**：无选择器只读写最近的 `.todo/todo.db`；`--project` 只查登记表；`--db` 只读写该文件；不跨项目搜索或合计。
-- **错误**：按 `error.code` 分支；`PROJECT_NOT_FOUND` 需要重新 `projects`，`DB_BUSY` 可稍后重试，`TASK_DONE` 先 `undo`；`USAGE` 且无本地库时按“项目选择”处理；`BINARY_NOT_FOUND` / `LAUNCH_FAILED` 让用户重新完整解压发布包或设置 `TODO_BIN`；`VIEW_FAILED` 检查 `todo-desktop.exe` 是否与 `todo.exe` 同目录（或设置 `TODO_DESKTOP_EXE`）。不要展示原始堆栈。
+- **错误**：按 `error.code` 分支；`PROJECT_NOT_FOUND` 需要重新 `projects`，`DB_BUSY` 可稍后重试，`TASK_DONE` 先 `undo`；`USAGE` 且无本地库时按“项目选择”处理；`BINARY_NOT_FOUND` / `LAUNCH_FAILED` 让用户重新安装完整技能目录（技能自带 `bin/todo.exe`）或设置 `TODO_BIN`；`VIEW_FAILED` 检查技能内 `bin/todo-desktop.exe` 是否与 `todo.exe` 同目录（或设置 `TODO_DESKTOP_EXE`）。不要展示原始堆栈。
 
 完整参数、输出结构、数据库字段、托盘与多窗口规则、排障见 [REFERENCE.md](./REFERENCE.md)；发布包安装与环境变量见 [INSTALL.md](./INSTALL.md)。

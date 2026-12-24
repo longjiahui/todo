@@ -3,6 +3,7 @@ node_modules/
 /apps/desktop/dist/
 /coverage/
 /bin/
+/skill/bin/
 /dist-release/
 /apps/desktop/src-tauri/gen/
 *.log

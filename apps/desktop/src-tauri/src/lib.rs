@@ -20,6 +20,8 @@ struct Inner {
     dirty: HashSet<String>,
     watch: HashMap<String, (i64, String, bool)>,
     tray_sig: String,
+    /// Project of the most recently closed window; None when it was the empty-state window.
+    last_closed_project: Option<String>,
 }
 
 pub struct AppState {
@@ -343,18 +345,26 @@ fn refresh_tray(app: &AppHandle) {
 }
 
 fn show_recent_window(app: &AppHandle) {
-    let label = {
+    let (label, last_closed) = {
         let state = app.state::<AppState>();
         let inner = state.inner.lock().unwrap();
-        active_label(&inner)
+        (active_label(&inner), inner.last_closed_project.clone())
     };
-    match label {
-        Some(l) => focus_existing(app, &l),
-        None => {
-            if let Err(e) = ensure_empty_window(app) {
-                log_err("open empty window", e);
+    if let Some(l) = label {
+        focus_existing(app, &l);
+        return;
+    }
+    if let Some(pid) = last_closed {
+        if let Err(e) = open_project_in_own_window(app, &pid) {
+            log_err("open last closed project from tray", e);
+            if let Err(e2) = ensure_empty_window(app) {
+                log_err("open empty window", e2);
             }
         }
+        return;
+    }
+    if let Err(e) = ensure_empty_window(app) {
+        log_err("open empty window", e);
     }
 }
 
@@ -604,10 +614,11 @@ fn retire_window(app: &AppHandle, label: &str) {
     let state = app.state::<AppState>();
     let (open, fallback_pid) = {
         let mut inner = state.inner.lock().unwrap();
-        inner.bindings.remove(label);
+        let closed_pid = inner.bindings.remove(label).flatten();
         inner.focus_order.retain(|l| l != label);
         inner.dirty.remove(label);
         inner.watch.remove(label);
+        inner.last_closed_project = closed_pid;
         (open_ids(&inner), active_project_id(&inner))
     };
     if let Err(e) = set_open_project_ids(&state.root, &open) {

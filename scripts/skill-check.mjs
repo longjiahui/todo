@@ -65,7 +65,7 @@ if (problems.length === 0) {
   }
 
   // No source-repo leftovers in shipped skill files.
-  const forbidden = [".opencode/skills", "pnpm build", "项目仓库位于工作区", "todo.mjs"];
+  const forbidden = [".opencode/skills", "pnpm build", "项目仓库位于工作区", "todo.mjs", "../bin"];
   for (const [name, text] of [
     ["skill/SKILL.md", skillMd],
     ["skill/REFERENCE.md", reference],

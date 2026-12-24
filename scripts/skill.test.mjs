@@ -74,11 +74,10 @@ test("TODO_BIN wins over bundled binary and passes through stdio and exit code",
   assert.equal(result.stderr, "note\n");
 });
 
-test("skill-local bin is used before skill/../bin and PATH", (t) => {
+test("skill-local bin is used with TODO_BIN unset", (t) => {
   const base = tempDir(t, "todo-launcher-");
   const skill = makeSkill(t, base);
   placeNodeBinary(join(skill, "bin", binName));
-  placeNodeBinary(join(base, "bin", binName));
 
   const result = runLauncher(skill, ["-e", "console.log(11)"], {
     TODO_BIN: undefined,
@@ -88,27 +87,25 @@ test("skill-local bin is used before skill/../bin and PATH", (t) => {
   assert.equal(result.stdout.trim(), "11");
 });
 
-test("fallback order after skill/bin is skill/../bin then PATH", (t) => {
+test("missing skill-local binary ignores skill/../bin and PATH", (t) => {
   const base = tempDir(t, "todo-launcher-");
   const skill = makeSkill(t, base);
   placeNodeBinary(join(base, "bin", binName));
-
-  let result = runLauncher(skill, ["-e", "console.log(22)"], {
-    TODO_BIN: undefined,
-    PATH: pathWithoutTodo(),
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "22");
-
-  rmSync(join(base, "bin"), { recursive: true, force: true });
   const pathDir = join(base, "path-bin");
   placeNodeBinary(join(pathDir, binName));
-  result = runLauncher(skill, ["-e", "console.log(33)"], {
+
+  const result = runLauncher(skill, ["today"], {
     TODO_BIN: undefined,
     PATH: `${pathDir}${delimiter}${pathWithoutTodo()}`,
   });
-  assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "33");
+  assert.equal(result.status, 5);
+  assert.equal(result.stdout, "");
+  const error = singleJsonLine(result.stderr);
+  assert.equal(error.ok, false);
+  assert.equal(error.error.code, "BINARY_NOT_FOUND");
+  assert.equal(error.error.details.searched.length, 1);
+  assert.ok(error.error.details.searched[0].endsWith(`/bin/${binName}`));
+  assert.ok(!error.error.details.searched[0].includes("path-bin"));
 });
 
 test("missing TODO_BIN fails with BINARY_NOT_FOUND and does not fall back", (t) => {
@@ -139,7 +136,6 @@ test("no binary anywhere reports single-line JSON on stderr and exits 5", (t) =>
   const error = singleJsonLine(result.stderr);
   assert.equal(error.ok, false);
   assert.equal(error.error.code, "BINARY_NOT_FOUND");
-  assert.ok(Array.isArray(error.error.details.searched));
-  assert.ok(error.error.details.searched.includes(`PATH:${binName}`));
-  assert.ok(error.error.details.searched.some((item) => item.endsWith(`../bin/${binName}`)));
+  assert.equal(error.error.details.searched.length, 1);
+  assert.ok(error.error.details.searched[0].endsWith(`/bin/${binName}`));
 });

@@ -2,7 +2,7 @@
 
 ## 发布包内容
 
-Windows x64 便携包 `todo-v<版本>-windows-x64.zip` 解压后是一个 `todo/` 目录：
+Windows x64 技能包 `todo-v<版本>-windows-x64.zip` 解压后是一个 `todo/` 目录，技能自带 CLI 与桌面端：
 
 ```text
 todo/
@@ -12,15 +12,18 @@ todo/
 ├── scripts/
 │   └── todo.sh         # 跨平台 launcher（不需要 Node）
 └── bin/
-    ├── todo.exe        # CLI
+    ├── todo.exe        # CLI（技能自带）
     └── todo-desktop.exe # 桌面端
 ```
 
+另提供桌面端安装包 `TodoToday_<版本>_x64-setup.exe`，双击安装即可从开始菜单启动（不弹出控制台窗口）。
+
 ## 安装
 
-1. 解压 zip，把整个 `todo/` 目录原样放到你的技能目录（例如全局 skills 目录，或某个项目下的技能目录）。
+1. 解压 zip，把整个 `todo/` 目录原样放到你的技能目录（例如全局 skills 目录，或某个项目下的技能目录）。技能目录自带 `bin/todo.exe`，不依赖 PATH 或上级目录。
 2. **目录名保持 `todo`**，不要打散文件；技能 ID 与 `SKILL.md` 里的 `name` 都是 `todo`。
 3. 不需要安装 Node，不需要配置 PATH。Windows 上 launcher 需要 POSIX sh，用 Git Bash（OpenCode 在 Windows 上的 bash 即基于它）。
+4. 需要桌面看板时，运行安装包 `TodoToday_<版本>_x64-setup.exe`；也可以直接运行技能内的 `bin/todo-desktop.exe`。
 
 ## 第一次使用
 
@@ -65,7 +68,7 @@ todo\bin\todo-desktop.exe
 
 ## 常见问题
 
-- **`BINARY_NOT_FOUND`**：技能目录里缺少 `bin/todo.exe`。重新完整解压发布包并保持 `todo/` 结构，或设置 `TODO_BIN`。
+- **`BINARY_NOT_FOUND`**：技能目录里缺少 `bin/todo.exe`（技能自带 CLI）。重新安装完整技能目录并保持 `todo/` 结构，或设置 `TODO_BIN`。
 - **`LAUNCH_FAILED`**：`TODO_BIN` 或技能内程序无法执行，检查文件完整性与权限。
 - **`VIEW_FAILED`**：`todo-desktop.exe` 不在 `todo.exe` 同目录，或桌面端启动失败；设置 `TODO_DESKTOP_EXE` 或重新解压完整包。
 - **无选择器报 `USAGE`**：当前目录及上级没有 `.todo/todo.db`。在仓库根执行 `init`，或使用 `--project` / `--db`。

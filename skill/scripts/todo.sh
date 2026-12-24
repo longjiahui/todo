@@ -1,11 +1,10 @@
 #!/bin/sh
 # Todo skill launcher (no Node required).
 #
-# Resolves the CLI binary in this order:
+# The skill carries its own CLI at <skill>/bin/todo[.exe].
+# Resolution order:
 #   1. $TODO_BIN (if set, it must exist and be executable; never falls back)
-#   2. <skill>/bin/todo[.exe]        (release bundle layout)
-#   3. <skill>/../bin/todo[.exe]     (source repo layout: skill/ -> ../bin)
-#   4. todo[.exe] on PATH
+#   2. <skill>/bin/todo[.exe]        (bundled with the skill)
 #
 # Arguments, stdin/stdout/stderr and the exit code pass through unchanged.
 # Launcher-level failures print one JSON line to stderr and exit 5.
@@ -54,32 +53,18 @@ if [ -n "${TODO_BIN:-}" ]; then
   fi
   bin=$TODO_BIN
 else
-  found_file=""
-  for candidate in "$skill_dir/bin/todo$exe" "$skill_dir/../bin/todo$exe"; do
-    add_searched "$candidate"
-    if [ -f "$candidate" ]; then
-      found_file=$candidate
-      break
+  candidate="$skill_dir/bin/todo$exe"
+  add_searched "$candidate"
+  if [ -f "$candidate" ]; then
+    if [ ! -x "$candidate" ]; then
+      fail "LAUNCH_FAILED" "todo 程序无法执行：$candidate" "$searched"
     fi
-  done
-  if [ -n "$found_file" ]; then
-    if [ ! -x "$found_file" ]; then
-      fail "LAUNCH_FAILED" "todo 程序无法执行：$found_file" "$searched"
-    fi
-    bin=$found_file
-  fi
-  if [ -z "$bin" ]; then
-    add_searched "PATH:todo$exe"
-    on_path=$(command -v "todo$exe" 2>/dev/null || true)
-    if [ -z "$on_path" ] && [ -n "$exe" ]; then
-      on_path=$(command -v "todo" 2>/dev/null || true)
-    fi
-    bin=$on_path
+    bin=$candidate
   fi
 fi
 
 if [ -z "$bin" ]; then
-  fail "BINARY_NOT_FOUND" "找不到 todo 可执行文件：请完整解压发布包并保持 todo/ 目录结构，或设置 TODO_BIN" "$searched"
+  fail "BINARY_NOT_FOUND" "技能目录里缺少 bin/todo$exe：请重新安装完整技能目录，或设置 TODO_BIN" "$searched"
 fi
 
 exec "$bin" "$@"

@@ -51,7 +51,7 @@ if (mismatches.length > 0) {
 }
 console.log(`版本校验通过：${version}`);
 
-// 2. Build binaries unless --skip-build.
+// 2. Build binaries and installer unless --skip-build.
 if (!skipBuild) {
   execFileSync(process.execPath, [join(root, "scripts", "build.mjs")], {
     cwd: root,
@@ -61,14 +61,20 @@ if (!skipBuild) {
 
 const binaries = ["todo.exe", "todo-desktop.exe"];
 for (const name of binaries) {
-  const path = join(root, "bin", name);
+  const path = join(root, "skill", "bin", name);
   if (!existsSync(path)) {
     fail(`缺少构建产物 ${relative(root, path)}（当前发布包仅支持 Windows x64，请先在 Windows 上构建）`);
   }
 }
 
-// 3. Stage todo/ (the top-level directory name is the skill id).
 const releaseDir = join(root, "dist-release");
+const installerName = `TodoToday_${version}_x64-setup.exe`;
+const installerPath = join(releaseDir, installerName);
+if (!existsSync(installerPath)) {
+  fail(`缺少安装包 ${relative(root, installerPath)}（请先运行 pnpm build）`);
+}
+
+// 3. Stage todo/ (the top-level directory name is the skill id).
 const stageName = `todo-v${version}-windows-x64`;
 const stageDir = join(releaseDir, stageName);
 const skillOut = join(stageDir, "todo");
@@ -81,8 +87,8 @@ const entries = [
   [join(root, "skill", "REFERENCE.md"), "todo/REFERENCE.md"],
   [join(root, "skill", "INSTALL.md"), "todo/INSTALL.md"],
   [join(root, "skill", "scripts", "todo.sh"), "todo/scripts/todo.sh"],
-  [join(root, "bin", "todo.exe"), "todo/bin/todo.exe"],
-  [join(root, "bin", "todo-desktop.exe"), "todo/bin/todo-desktop.exe"],
+  [join(root, "skill", "bin", "todo.exe"), "todo/bin/todo.exe"],
+  [join(root, "skill", "bin", "todo-desktop.exe"), "todo/bin/todo-desktop.exe"],
 ];
 for (const [source, dest] of entries) {
   if (!existsSync(source)) fail(`缺少打包源文件：${relative(root, source)}`);
@@ -109,9 +115,16 @@ for (const entry of actualEntries) {
   if (!entry.startsWith("todo/")) fail(`zip 顶层目录必须叫 todo/，发现 ${entry}`);
 }
 
-// 5. SHA256SUMS.txt
-const sha256 = createHash("sha256").update(readFileSync(zipPath)).digest("hex");
+// 5. SHA256SUMS.txt (skill zip + desktop installer).
+const lines = [];
+for (const [path, name] of [
+  [zipPath, zipName],
+  [installerPath, installerName],
+]) {
+  const sha256 = createHash("sha256").update(readFileSync(path)).digest("hex");
+  lines.push(`${sha256}  ${name}`);
+  console.log(`已生成 ${relative(root, path)}（sha256 ${sha256}）`);
+}
 const sumsPath = join(releaseDir, "SHA256SUMS.txt");
-writeFileSync(sumsPath, `${sha256}  ${zipName}\n`);
-console.log(`已生成 ${relative(root, zipPath)}`);
-console.log(`已生成 ${relative(root, sumsPath)}（sha256 ${sha256}）`);
+writeFileSync(sumsPath, `${lines.join("\n")}\n`);
+console.log(`已生成 ${relative(root, sumsPath)}`);
