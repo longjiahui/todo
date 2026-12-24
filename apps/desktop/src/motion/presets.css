@@ -1,0 +1,93 @@
+/* 可复用小类：入场、完成态、footer 切换、进度段。 */
+
+/* 空态/欢迎页入场：只做入场，不做退场；从 0.98 起，不出现从 0 缩放。 */
+.motion-enter-soft {
+  transition-property: opacity, scale;
+  transition-duration: var(--motion-base);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+@starting-style {
+  .motion-enter-soft {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
+/* 标签 chip 入场。 */
+.motion-enter-pop {
+  transition-property: opacity, scale;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+@starting-style {
+  .motion-enter-pop {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+/* 错误条入场：轻上移 + 淡入，不抖动。 */
+.motion-enter-fade {
+  transition-property: opacity, translate;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+@starting-style {
+  .motion-enter-fade {
+    opacity: 0;
+    translate: 0 -2px;
+  }
+}
+
+/* 进度条分段：flex-grow 变化 240ms，0↔N 挂载时淡入。 */
+.motion-progress-seg {
+  transition-property: flex-grow, opacity;
+  transition-duration: var(--motion-gentle);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+@starting-style {
+  .motion-progress-seg {
+    opacity: 0;
+  }
+}
+
+/* 稀有完成态图标：延迟 60ms 的轻微 pop。 */
+@keyframes motion-done-pop {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+.motion-done-pop {
+  animation: motion-done-pop var(--motion-gentle) var(--motion-ease-out) 60ms both;
+}
+
+/* 编辑对话框中“放弃未保存修改”底栏切换（Vue <Transition name="motion-footer" mode="out-in">）。 */
+.motion-footer-enter-active,
+.motion-footer-leave-active {
+  transition-property: opacity, translate;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+.motion-footer-enter-from,
+.motion-footer-leave-to {
+  opacity: 0;
+  translate: 0 4px;
+}
+
+/* reduced-motion 下延迟也会留下 60ms 空白，直接去掉延迟。 */
+@media (prefers-reduced-motion: reduce) {
+  .motion-done-pop {
+    animation-delay: 0ms !important;
+  }
+}

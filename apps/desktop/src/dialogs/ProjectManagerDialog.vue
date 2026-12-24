@@ -262,7 +262,7 @@ function trashDisabled(p: ProjectRecord): boolean {
 
 <template>
   <Dialog :open="true" @update:open="onOpenChange">
-    <DialogContent :show-close-button="false" class="flex max-h-[calc(100vh-48px)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[760px]">
+    <DialogContent :show-close-button="false" class="flex max-h-[calc(100vh-48px)] flex-col gap-0 overflow-hidden rounded-2xl p-0 ease-[var(--motion-ease-out)] sm:max-w-[760px]">
       <header class="flex flex-none items-start justify-between gap-3 border-b border-border/60 px-6 pt-5 pb-4">
         <div>
           <p class="text-[11px] font-medium text-muted-foreground">一个项目就是一个 .db 文件</p>
@@ -275,8 +275,8 @@ function trashDisabled(p: ProjectRecord): boolean {
       </header>
 
       <Scroll class="flex min-h-0 flex-1 flex-col" viewport-class="px-6 py-4">
-        <div v-if="error" class="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">{{ error }}</div>
-        <div v-if="managerError" class="mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">{{ managerError }}</div>
+        <div v-if="error" class="motion-enter-fade mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">{{ error }}</div>
+        <div v-if="managerError" class="motion-enter-fade mb-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">{{ managerError }}</div>
 
         <div v-if="showCreate">
           <h3 class="text-[15px] font-semibold">新建项目</h3>

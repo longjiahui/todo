@@ -17,17 +17,17 @@ function meterLabel(): string {
       <template v-if="props.stats.total">
         <span
           v-if="props.stats.doneToday"
-          class="h-full min-w-[4px] rounded-full bg-primary transition-[flex-grow] duration-300"
+          class="motion-progress-seg h-full min-w-[4px] rounded-full bg-primary"
           :style="{ flexGrow: props.stats.doneToday }"
         />
         <span
           v-if="props.stats.overdue"
-          class="h-full min-w-[4px] rounded-full bg-destructive transition-[flex-grow] duration-300"
+          class="motion-progress-seg h-full min-w-[4px] rounded-full bg-destructive"
           :style="{ flexGrow: props.stats.overdue }"
         />
         <span
           v-if="props.stats.dueToday"
-          class="h-full min-w-[4px] rounded-full bg-muted-foreground/40 transition-[flex-grow] duration-300"
+          class="motion-progress-seg h-full min-w-[4px] rounded-full bg-muted-foreground/40"
           :style="{ flexGrow: props.stats.dueToday }"
         />
       </template>

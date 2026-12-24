@@ -1,5 +1,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./motion/tokens.css";
+@import "./motion/feedback.css";
+@import "./motion/presets.css";
 
 @custom-variant dark (&:is(.dark *));
 

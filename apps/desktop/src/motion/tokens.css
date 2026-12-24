@@ -1,0 +1,7 @@
+/* 动效 token：统一时长与缓动，业务组件只引用变量或 presets 类。 */
+:root {
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-gentle: 240ms;
+  --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}

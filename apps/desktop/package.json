@@ -13,6 +13,7 @@
     "@anfo/scroll-vue": "^0.1.0",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@fontsource-variable/outfit": "^5.3.1",
+    "@formkit/auto-animate": "^0.11.0",
     "@lucide/vue": "^1.96.0",
     "@tauri-apps/api": "^2.9.0",
     "@tauri-apps/plugin-dialog": "^2.4.0",

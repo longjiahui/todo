@@ -10,7 +10,7 @@ const emit = defineEmits<{ (e: "relocate"): void; (e: "close"): void }>();
 
 <template>
   <div class="flex w-full justify-center px-4 pt-14 pb-8">
-    <section class="w-full max-w-[560px] rounded-2xl border border-border/70 bg-card px-8 py-9 text-center text-card-foreground shadow-sm">
+    <section class="motion-enter-soft w-full max-w-[560px] rounded-2xl border border-border/70 bg-card px-8 py-9 text-center text-card-foreground shadow-sm">
       <div class="mx-auto flex size-14 items-center justify-center rounded-full bg-destructive/10 text-destructive">
         <AlertTriangle class="size-6" aria-hidden="true" />
       </div>

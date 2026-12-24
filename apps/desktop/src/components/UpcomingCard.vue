@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { vAutoAnimate } from "@formkit/auto-animate/vue";
 import { CalendarDays } from "@lucide/vue";
 import { Scroll } from "@anfo/scroll-vue";
 import type { Task, UpcomingGroup } from "@/types";
+import { listMotion } from "@/motion/presets";
 import { Badge } from "@/components/ui/badge";
 import TaskRow from "@/components/TaskRow.vue";
 
@@ -39,7 +41,7 @@ const emit = defineEmits<{
           <span class="font-mono text-xs text-foreground/80">{{ g.label }}</span>
           <span class="text-xs text-muted-foreground">{{ g.human }}</span>
         </div>
-        <ul class="space-y-2">
+        <ul v-auto-animate="listMotion" class="space-y-2">
           <TaskRow
             v-for="t in g.tasks"
             :key="t.id"

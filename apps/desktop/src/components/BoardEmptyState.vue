@@ -14,19 +14,21 @@ const emit = defineEmits<{
   (e: "clear-filters"): void;
 }>();
 
+const allDone = computed(() => props.empty.title === "今天的任务都完成了");
+
 const icon = computed(() => {
   if (props.empty.showAdd) return ClipboardList;
   if (props.empty.historyHint || props.empty.showClearSearch) return SearchX;
   if (props.empty.showClearTag) return Tag;
-  if (props.empty.title === "今天的任务都完成了") return CheckCheck;
+  if (allDone.value) return CheckCheck;
   if (props.empty.showClearFilters) return CalendarClock;
   return ClipboardList;
 });
 </script>
 
 <template>
-  <div class="rounded-2xl border border-border/70 bg-card px-6 py-16 text-center text-card-foreground shadow-sm">
-    <div class="mx-auto flex size-12 items-center justify-center rounded-full bg-accent text-primary">
+  <div class="motion-enter-soft rounded-2xl border border-border/70 bg-card px-6 py-16 text-center text-card-foreground shadow-sm">
+    <div :class="allDone && 'motion-done-pop'" class="mx-auto flex size-12 items-center justify-center rounded-full bg-accent text-primary">
       <component :is="icon" class="size-5" aria-hidden="true" />
     </div>
     <p class="mt-4 text-base font-medium text-foreground">{{ props.empty.title }}</p>

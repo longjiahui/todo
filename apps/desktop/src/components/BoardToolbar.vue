@@ -81,7 +81,7 @@ defineExpose({ focusSearch });
           <span
             :class="
               cn(
-                'inline-block min-w-5 rounded-full bg-foreground/8 px-1.5 py-px text-center text-xs leading-4 tabular-nums',
+                'motion-tint inline-block min-w-5 rounded-full bg-foreground/8 px-1.5 py-px text-center text-xs leading-4 tabular-nums',
                 status === f.value && 'bg-primary/12 text-primary',
               )
             "
@@ -96,7 +96,7 @@ defineExpose({ focusSearch });
           <span class="mr-0.5 text-xs font-medium text-muted-foreground">标签</span>
           <button
             type="button"
-            class="inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium transition-colors"
+            class="motion-press inline-flex h-8 shrink-0 items-center rounded-full px-2.5 text-xs font-medium"
             :class="cn(!activeTag ? 'bg-primary text-primary-foreground' : 'bg-muted/70 text-muted-foreground hover:bg-accent hover:text-foreground')"
             :aria-pressed="!activeTag"
             @click="emit('clear-tag')"
@@ -107,7 +107,7 @@ defineExpose({ focusSearch });
             v-for="tg in tagOptions"
             :key="tg.name"
             type="button"
-            class="inline-flex h-8 max-w-[220px] shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium transition-colors"
+            class="motion-press inline-flex h-8 max-w-[220px] shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium"
             :class="cn(activeTag === tg.name ? 'bg-primary text-primary-foreground' : 'bg-muted/70 text-muted-foreground hover:bg-accent hover:text-foreground')"
             :aria-pressed="activeTag === tg.name"
             :title="`#${tg.name}`"
@@ -121,7 +121,7 @@ defineExpose({ focusSearch });
           <button
             v-if="activeTag"
             type="button"
-            class="inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            class="motion-press inline-flex h-8 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
             @click="emit('clear-tag')"
           >
             <X class="size-3" aria-hidden="true" /> 清除标签
@@ -147,7 +147,7 @@ defineExpose({ focusSearch });
         <button
           v-if="searchInput"
           type="button"
-          class="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          class="motion-press absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           aria-label="清除搜索"
           @click="emit('clear-search', true)"
         >

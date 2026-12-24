@@ -99,7 +99,7 @@ function onCheckedChange() {
           v-for="tg in upcomingTags"
           :key="tg"
           type="button"
-          class="text-[11px] leading-4 text-muted-foreground transition-colors hover:text-primary hover:underline disabled:pointer-events-none"
+          class="motion-press text-[11px] leading-4 text-muted-foreground hover:text-primary hover:underline disabled:pointer-events-none"
           :disabled="busy"
           @click="emit('tag', tg)"
         >
@@ -112,7 +112,7 @@ function onCheckedChange() {
       type="button"
       variant="ghost"
       size="icon-sm"
-      class="size-7 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 hover:text-foreground [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
+      class="size-7 shrink-0 translate-x-1 text-muted-foreground opacity-0 transition-[opacity,translate] group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-within/row:translate-x-0 group-focus-within/row:opacity-100 hover:text-foreground [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:translate-x-0 [@media(pointer:coarse)]:opacity-100"
       title="改期"
       aria-label="改期"
       :disabled="busy"
@@ -126,7 +126,7 @@ function onCheckedChange() {
     v-else
     :class="
       cn(
-        'group/row relative grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-3 rounded-xl border border-border/70 bg-card px-4 py-3 text-card-foreground shadow-sm transition-colors hover:bg-accent/30',
+        'group/row motion-row relative grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-start gap-x-3 rounded-xl border border-border/70 bg-card px-4 py-3 text-card-foreground shadow-sm hover:bg-accent/30',
         busy && 'opacity-60',
       )
     "
@@ -170,7 +170,7 @@ function onCheckedChange() {
           type="button"
           :class="
             cn(
-              'rounded-md px-1.5 py-0.5 text-[11.5px] leading-4 break-all text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none',
+              'motion-press rounded-md px-1.5 py-0.5 text-[11.5px] leading-4 break-all text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none',
               isDone ? 'border border-border/60 bg-transparent' : 'bg-muted',
             )
           "
@@ -204,7 +204,7 @@ function onCheckedChange() {
     <div
       :class="
         cn(
-          'flex items-center justify-end gap-0.5 self-start opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100',
+          'flex items-center justify-end gap-0.5 self-start translate-x-1 opacity-0 transition-[opacity,translate] duration-[var(--motion-fast)] ease-[var(--motion-ease-out)] group-hover/row:translate-x-0 group-hover/row:opacity-100 group-focus-within/row:translate-x-0 group-focus-within/row:opacity-100 [@media(hover:none)]:translate-x-0 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:translate-x-0 [@media(pointer:coarse)]:opacity-100',
           isDone ? 'w-16' : 'w-24',
         )
       "

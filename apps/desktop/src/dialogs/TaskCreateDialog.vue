@@ -121,14 +121,14 @@ async function submit() {
 
 const chipClass = (active: boolean) =>
   cn(
-    "inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
+    "motion-press inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium disabled:pointer-events-none disabled:opacity-50",
     active ? "bg-foreground text-background" : "border border-border bg-background text-foreground hover:bg-accent",
   );
 </script>
 
 <template>
   <Dialog :open="true" @update:open="onOpenChange">
-    <DialogContent :show-close-button="false" class="flex max-h-[calc(100vh-48px)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[560px]">
+    <DialogContent :show-close-button="false" class="flex max-h-[calc(100vh-48px)] flex-col gap-0 overflow-hidden rounded-2xl p-0 ease-[var(--motion-ease-out)] sm:max-w-[560px]">
       <header class="flex flex-none items-start justify-between gap-3 border-b border-border/60 px-6 pt-5 pb-4">
         <div class="min-w-0">
           <p class="text-[11px] font-medium text-muted-foreground">快速记录</p>
@@ -142,7 +142,7 @@ const chipClass = (active: boolean) =>
 
       <Scroll class="flex min-h-0 flex-1 flex-col" viewport-class="px-6 py-4">
         <div class="space-y-4">
-          <div v-if="error" class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">
+          <div v-if="error" class="motion-enter-fade rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">
             {{ error }}
           </div>
 
@@ -187,7 +187,7 @@ const chipClass = (active: boolean) =>
                 v-for="tg in props.existingTags.slice(0, 8)"
                 :key="tg.name"
                 type="button"
-                class="rounded-full border border-dashed border-border px-2 py-0.5 text-[11.5px] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
+                class="motion-press rounded-full border border-dashed border-border px-2 py-0.5 text-[11.5px] text-muted-foreground hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50"
                 :disabled="tags.includes(tg.name)"
                 @click="pickExistingTag(tg.name)"
               >

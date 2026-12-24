@@ -1,0 +1,71 @@
+/* 全局微反馈：只适配 shadcn/reka 的 data-slot 控件与业务侧显式类名，不改 components/ui 源码。 */
+
+/* 按压反馈：排除禁用态；TitleBar 窗口按钮不是 data-slot="button"，不会被选中。 */
+[data-slot="button"]:not(:disabled):active,
+[data-slot="toggle-group-item"]:not(:disabled):active {
+  scale: 0.97;
+}
+
+[data-slot="checkbox"]:not(:disabled):not([data-disabled]):active {
+  scale: 0.94;
+}
+
+[data-slot="button"] {
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+/* 开关组：补上 background-color，选中态切换不再瞬变。 */
+[data-slot="toggle-group-item"] {
+  transition-property: color, background-color, box-shadow, scale;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+/* Checkbox：把 scale 与颜色/边框纳入过渡。 */
+[data-slot="checkbox"] {
+  transition-property: color, background-color, border-color, box-shadow, scale, opacity;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+/* 勾选标记出现时轻弹一次；终态显式可见，reduced-motion 下压到 0.01ms 后仍停在勾选态。 */
+@keyframes motion-check-pop {
+  from {
+    opacity: 0;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+[data-slot="checkbox"][data-state="checked"] [data-slot="checkbox-indicator"] {
+  animation: motion-check-pop var(--motion-fast) var(--motion-ease-out) both;
+}
+
+/* 业务侧 chip / 文字按钮：按压与颜色过渡统一走 token。 */
+.motion-press {
+  transition-property: color, background-color, border-color, box-shadow, scale, opacity;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+.motion-press:not(:disabled):active {
+  scale: 0.97;
+}
+
+/* 仅颜色过渡（计数 pill 等）。 */
+.motion-tint {
+  transition-property: color, background-color, border-color;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease-out);
+}
+
+/* 任务行：busy 变暗、hover 背景都走同一节奏。 */
+.motion-row {
+  transition-property: opacity, background-color, border-color, color;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--motion-ease-out);
+}

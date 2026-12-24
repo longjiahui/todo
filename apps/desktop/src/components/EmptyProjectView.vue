@@ -21,7 +21,7 @@ const emit = defineEmits<{
   <div class="w-full px-4 pt-5 pb-8">
     <AppHeader :hero="props.hero" note="尚未选择项目" />
 
-    <div class="mx-auto mt-8 max-w-[680px] space-y-4">
+    <div class="motion-enter-soft mx-auto mt-8 max-w-[680px] space-y-4">
       <section class="rounded-2xl border border-border/70 bg-card px-6 py-12 text-center text-card-foreground shadow-sm">
         <div class="mx-auto flex size-14 items-center justify-center rounded-full bg-accent text-primary">
           <ClipboardList class="size-6" aria-hidden="true" />

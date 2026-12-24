@@ -68,7 +68,7 @@ defineExpose({ commitTag });
     <span
       v-for="(tg, i) in props.modelValue"
       :key="tg"
-      class="inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground"
+      class="motion-enter-pop inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground"
     >
       #{{ tg }}
       <button

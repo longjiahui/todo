@@ -36,7 +36,7 @@ function onEscape(e: KeyboardEvent) {
 
 <template>
   <AlertDialog :open="true">
-    <AlertDialogContent class="gap-0 rounded-2xl p-0 sm:max-w-[420px]" @escape-key-down="onEscape">
+    <AlertDialogContent class="gap-0 rounded-2xl p-0 duration-200 ease-[var(--motion-ease-out)] sm:max-w-[420px]" @escape-key-down="onEscape">
       <AlertDialogHeader class="gap-1.5 px-6 pt-5 pb-3">
         <AlertDialogTitle class="pr-4 text-lg leading-6 font-semibold break-words">{{ props.title }}</AlertDialogTitle>
         <AlertDialogDescription as="div" class="space-y-2 text-[13.5px] leading-7 text-muted-foreground">
@@ -50,9 +50,9 @@ function onEscape(e: KeyboardEvent) {
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter class="gap-2 border-t border-border/60 bg-muted/30 px-6 py-3.5">
-        <AlertDialogCancel class="h-9" @click="resolve(false)">{{ props.cancelLabel }}</AlertDialogCancel>
+        <AlertDialogCancel class="motion-press h-9" @click="resolve(false)">{{ props.cancelLabel }}</AlertDialogCancel>
         <AlertDialogAction
-          class="h-9"
+          class="motion-press h-9"
           :class="props.danger ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : ''"
           @click="resolve(true)"
         >

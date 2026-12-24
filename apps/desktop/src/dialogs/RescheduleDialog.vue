@@ -65,14 +65,14 @@ async function save() {
 
 const chipClass = (active: boolean) =>
   cn(
-    "inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
+    "motion-press inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium disabled:pointer-events-none disabled:opacity-50",
     active ? "bg-foreground text-background" : "border border-border bg-background text-foreground hover:bg-accent",
   );
 </script>
 
 <template>
   <Dialog :open="true" @update:open="onOpenChange">
-    <DialogContent :show-close-button="false" class="gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[420px]">
+    <DialogContent :show-close-button="false" class="gap-0 overflow-hidden rounded-2xl p-0 ease-[var(--motion-ease-out)] sm:max-w-[420px]">
       <DialogHeader class="space-y-1 border-b border-border/60 px-6 pt-5 pb-4 text-left">
         <p class="text-[11px] font-medium text-muted-foreground">只改到期日</p>
         <div class="flex items-start justify-between gap-3">
@@ -85,7 +85,7 @@ const chipClass = (active: boolean) =>
       </DialogHeader>
 
       <div class="space-y-3 px-6 py-4">
-        <div v-if="error" class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] text-destructive" role="alert">
+        <div v-if="error" class="motion-enter-fade rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] text-destructive" role="alert">
           {{ error }}
         </div>
         <div class="flex flex-wrap items-center gap-1.5">

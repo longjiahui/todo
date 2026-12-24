@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { vAutoAnimate } from "@formkit/auto-animate/vue";
 import type { BoardView, StatusFilter, Task } from "@/types";
+import { listMotion } from "@/motion/presets";
 import { Button } from "@/components/ui/button";
 import BoardSection from "@/components/BoardSection.vue";
 import TaskRow from "@/components/TaskRow.vue";
@@ -26,7 +28,7 @@ const emit = defineEmits<{
 <template>
   <div class="space-y-5">
     <BoardSection v-if="props.status !== 'done' && props.board.overdue.length" title="逾期" :count="props.board.overdue.length" tone="overdue">
-      <ul class="space-y-2">
+      <ul v-auto-animate="listMotion" class="space-y-2">
         <TaskRow
           v-for="t in props.board.overdue"
           :key="t.id"
@@ -44,7 +46,7 @@ const emit = defineEmits<{
     </BoardSection>
 
     <BoardSection v-if="props.status !== 'done' && props.board.today.length" title="今天" :count="props.board.today.length" tone="today">
-      <ul class="space-y-2">
+      <ul v-auto-animate="listMotion" class="space-y-2">
         <TaskRow
           v-for="t in props.board.today"
           :key="t.id"
@@ -67,7 +69,7 @@ const emit = defineEmits<{
       :count="props.board.completedToday.length"
       tone="done"
     >
-      <ul class="space-y-2">
+      <ul v-auto-animate="listMotion" class="space-y-2">
         <TaskRow
           v-for="t in props.board.completedToday"
           :key="t.id"

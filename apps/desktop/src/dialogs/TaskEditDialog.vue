@@ -179,14 +179,14 @@ async function save() {
 
 const chipClass = (active: boolean) =>
   cn(
-    "inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
+    "motion-press inline-flex h-8 items-center rounded-lg px-2.5 text-xs font-medium disabled:pointer-events-none disabled:opacity-50",
     active ? "bg-foreground text-background" : "border border-border bg-background text-foreground hover:bg-accent",
   );
 </script>
 
 <template>
   <Dialog :open="true" @update:open="onOpenChange">
-    <DialogContent :show-close-button="false" class="flex max-h-[calc(100vh-48px)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[560px]">
+    <DialogContent :show-close-button="false" class="flex max-h-[calc(100vh-48px)] flex-col gap-0 overflow-hidden rounded-2xl p-0 ease-[var(--motion-ease-out)] sm:max-w-[560px]">
       <header class="flex flex-none items-start justify-between gap-3 border-b border-border/60 px-6 pt-5 pb-4">
         <div class="min-w-0">
           <p class="text-[11px] font-medium text-muted-foreground">任务 #{{ props.task.id }}</p>
@@ -200,7 +200,7 @@ const chipClass = (active: boolean) =>
 
       <Scroll class="flex min-h-0 flex-1 flex-col" viewport-class="px-6 py-4">
         <div class="space-y-4">
-        <div v-if="error" class="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">
+        <div v-if="error" class="motion-enter-fade rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-[13px] font-medium text-destructive" role="alert">
           {{ error }}
         </div>
 
@@ -240,37 +240,44 @@ const chipClass = (active: boolean) =>
         </div>
       </Scroll>
 
-      <footer
-        v-if="confirmingDiscard"
-        class="flex flex-none flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-destructive/5 px-6 py-3.5"
-        role="alert"
-      >
-        <span class="text-[13px] font-medium text-foreground">
-          {{ confirmingDiscard === "window" ? "放弃未保存的修改并关闭窗口？" : "放弃未保存的修改？" }}
-        </span>
-        <div class="flex items-center gap-2">
-          <Button type="button" variant="outline" size="sm" class="h-9" @click="confirmingDiscard = false">继续编辑</Button>
-          <Button type="button" variant="destructive" size="sm" class="h-9" @click="confirmDiscard">
-            {{ confirmingDiscard === "window" ? "放弃并关闭" : "放弃修改" }}
-          </Button>
-        </div>
-      </footer>
-      <footer v-else class="flex flex-none flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/30 px-6 py-3.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          class="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          :disabled="saving"
-          @click="resolve({ action: 'delete', task: props.task })"
+      <Transition name="motion-footer" mode="out-in">
+        <footer
+          v-if="confirmingDiscard"
+          key="confirm"
+          class="flex flex-none flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-destructive/5 px-6 py-3.5"
+          role="alert"
         >
-          <Trash2 class="size-4" aria-hidden="true" /> 删除任务
-        </Button>
-        <div class="flex items-center gap-2">
-          <Button type="button" variant="outline" class="h-9" :disabled="saving" @click="attemptClose">取消</Button>
-          <Button type="button" class="h-9" :disabled="!canSave" @click="save">{{ saving ? "保存中…" : "保存 Ctrl+Enter" }}</Button>
-        </div>
-      </footer>
+          <span class="text-[13px] font-medium text-foreground">
+            {{ confirmingDiscard === "window" ? "放弃未保存的修改并关闭窗口？" : "放弃未保存的修改？" }}
+          </span>
+          <div class="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" class="h-9" @click="confirmingDiscard = false">继续编辑</Button>
+            <Button type="button" variant="destructive" size="sm" class="h-9" @click="confirmDiscard">
+              {{ confirmingDiscard === "window" ? "放弃并关闭" : "放弃修改" }}
+            </Button>
+          </div>
+        </footer>
+        <footer
+          v-else
+          key="normal"
+          class="flex flex-none flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/30 px-6 py-3.5"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            :disabled="saving"
+            @click="resolve({ action: 'delete', task: props.task })"
+          >
+            <Trash2 class="size-4" aria-hidden="true" /> 删除任务
+          </Button>
+          <div class="flex items-center gap-2">
+            <Button type="button" variant="outline" class="h-9" :disabled="saving" @click="attemptClose">取消</Button>
+            <Button type="button" class="h-9" :disabled="!canSave" @click="save">{{ saving ? "保存中…" : "保存 Ctrl+Enter" }}</Button>
+          </div>
+        </footer>
+      </Transition>
     </DialogContent>
   </Dialog>
 </template>
